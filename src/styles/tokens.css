@@ -35,6 +35,10 @@
   --radius-lg: 0.8rem;
   --radius-xl: 1.1rem;
 
+  --focus-ring: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  --control-height: 2.15rem;
+  --toolbar-height: 2.75rem;
+
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Reading area metrics, overridden from preferences at runtime. */

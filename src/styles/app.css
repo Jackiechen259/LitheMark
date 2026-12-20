@@ -95,8 +95,12 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  min-height: 3.4rem;
+  min-height: var(--toolbar-height);
   padding: var(--space-2) var(--space-4);
+}
+
+.toolbar.compact-identity {
+  justify-content: flex-end;
 }
 
 .brand-mark {
@@ -124,7 +128,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 1.85rem;
+  min-height: 1.7rem;
   padding: var(--space-1) var(--space-4);
   border-top: 1px solid var(--border-subtle);
   color: var(--text-faint);
@@ -207,6 +211,7 @@
   display: flex;
   gap: var(--space-1);
   min-width: 0;
+  margin-bottom: -1px;
   padding: 0 var(--space-3);
   overflow-x: auto;
   scrollbar-width: thin;
@@ -225,25 +230,10 @@
     color 0.15s;
 }
 
-/* Underline tabs: the active document is marked by an ink-colored baseline. */
-.tab-item::after {
-  content: "";
-  position: absolute;
-  right: 0.35rem;
-  bottom: 0;
-  left: 0.35rem;
-  height: 2px;
-  border-radius: 999px 999px 0 0;
-  background: transparent;
-  transition: background-color 0.15s;
-}
-
 .tab-item.active {
   color: var(--text-primary);
-}
-
-.tab-item.active::after {
-  background: var(--accent);
+  background: var(--surface-document);
+  box-shadow: 0 1px 0 var(--surface-document);
 }
 
 .tab-item > [role="tab"] {
@@ -317,7 +307,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 2.15rem;
+  min-height: var(--control-height);
   padding: 0.4rem 0.85rem;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
@@ -374,14 +364,29 @@
 
 .icon-button {
   gap: 0;
-  min-width: 2.15rem;
+  min-width: var(--control-height);
   padding: 0.4rem;
 }
 
 .primary-button:focus-visible,
-.secondary-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
+.secondary-button:focus-visible,
+.status-button:focus-visible,
+.title-bar-button:focus-visible,
+.tab-item > [role="tab"]:focus-visible,
+.tab-close:focus-visible,
+.outline-panel button:focus-visible,
+.search-controls button:focus-visible,
+.search-results button:focus-visible,
+.command-palette button:focus-visible,
+.context-menu-item:focus-visible,
+.document-change-notice button:focus-visible,
+.update-notice button:focus-visible {
+  outline: var(--focus-ring);
   outline-offset: 2px;
+}
+
+.outline-panel button:focus-visible {
+  outline-offset: -2px;
 }
 
 .document-loading {
@@ -548,21 +553,13 @@
   gap: var(--space-2);
 }
 
-.document-change-notice button {
-  padding: 0.3rem 0.6rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-document);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.document-change-notice button:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  background: var(--surface-hover);
+.document-change-notice .primary-button,
+.document-change-notice .secondary-button,
+.update-notice .primary-button,
+.update-notice .secondary-button {
+  min-height: 1.85rem;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8rem;
 }
 
 .update-notice {
@@ -591,28 +588,6 @@
   display: flex;
   gap: var(--space-2);
   margin-left: auto;
-}
-
-.update-notice button {
-  padding: 0.3rem 0.6rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-document);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.update-notice button:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  background: var(--surface-hover);
-}
-
-.update-notice button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 
 .search-controls {
@@ -922,8 +897,11 @@
 
 .context-menu-item:hover:not(:disabled),
 .context-menu-item:focus {
-  outline: none;
   background: var(--surface-hover);
+}
+
+.context-menu-item:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .context-menu-item:disabled {
@@ -1029,6 +1007,61 @@
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-6);
+}
+
+/*
+ * Drag-and-drop overlay: a full-window veil with a dashed target frame. It is
+ * purely visual (pointer-events: none) because Tauri delivers drop events at
+ * the window level; z-index sits above every dialog backdrop.
+ */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  padding: var(--space-8);
+  background: color-mix(in srgb, var(--surface-app) 55%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.drop-overlay-frame {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: min(100%, 26rem);
+  padding: var(--space-8);
+  border: 2px dashed color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface-elevated) 85%, transparent);
+  box-shadow: var(--shadow-lg);
+  color: var(--accent);
+}
+
+.drop-overlay-frame svg {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+
+.drop-overlay-frame p {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drop-overlay-frame {
+    animation: drop-overlay-in 0.18s var(--ease-out);
+  }
+}
+
+@keyframes drop-overlay-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 
 /*

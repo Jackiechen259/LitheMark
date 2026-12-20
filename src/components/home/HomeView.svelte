@@ -10,19 +10,28 @@
     onOpenRecent,
     onRemoveRecent,
     onClearRecent,
-    onOpenSettings,
   }: {
     recentFiles?: RecentFile[];
     onOpen?: () => void | Promise<void>;
     onOpenRecent?: (path: string) => void | Promise<void>;
     onRemoveRecent?: (path: string) => void;
     onClearRecent?: () => void;
-    onOpenSettings?: () => void;
   } = $props();
 
-  let shortcutsOpen = $state(false);
+  let recentQuery = $state("");
 
   const locale = $derived(activeLocale());
+
+  const normalizedQuery = $derived(recentQuery.trim().toLowerCase());
+  const filteredRecentFiles = $derived(
+    normalizedQuery
+      ? recentFiles.filter(
+          (file) =>
+            file.name.toLowerCase().includes(normalizedQuery) ||
+            file.path.toLowerCase().includes(normalizedQuery),
+        )
+      : recentFiles,
+  );
 
   const shortcuts = $derived([
     { label: t("home.shortcuts.open"), keys: "Ctrl+O" },
@@ -48,28 +57,15 @@
         <span class="home-hint">{t("home.openHint")}</span>
       {/if}
 
-      <div class="home-secondary">
-        {#if onOpenSettings}
-          <button type="button" onclick={onOpenSettings}>{t("toolbar.settings")}</button>
-        {/if}
-        <button
-          type="button"
-          aria-expanded={shortcutsOpen}
-          onclick={() => (shortcutsOpen = !shortcutsOpen)}
-        >
-          {t("home.shortcuts")}
-        </button>
+      <div class="home-shortcuts">
+        <h2>{t("home.shortcuts")}</h2>
+        {#each shortcuts as shortcut (shortcut.label)}
+          <div class="home-shortcut">
+            <span>{shortcut.label}</span>
+            <kbd>{shortcut.keys}</kbd>
+          </div>
+        {/each}
       </div>
-      {#if shortcutsOpen}
-        <div class="home-shortcuts">
-          {#each shortcuts as shortcut (shortcut.label)}
-            <div class="home-shortcut">
-              <span>{shortcut.label}</span>
-              <kbd>{shortcut.keys}</kbd>
-            </div>
-          {/each}
-        </div>
-      {/if}
     </div>
 
     <div class="home-recent">
@@ -82,9 +78,18 @@
         {/if}
       </div>
       {#if recentFiles.length}
+        <input
+          class="home-recent-search"
+          type="search"
+          bind:value={recentQuery}
+          placeholder={t("home.recent.searchPlaceholder")}
+          aria-label={t("home.recent.search")}
+        />
+      {/if}
+      {#if filteredRecentFiles.length}
         <ul class="home-recent-list">
-          {#each recentFiles as file (file.path)}
-            <li class="home-recent-item">
+          {#each filteredRecentFiles as file, index (file.path)}
+            <li class="home-recent-item" style="--item-index: {index}">
               <button
                 type="button"
                 class="home-recent-open"
@@ -102,10 +107,12 @@
                   </svg>
                 </span>
                 <span class="home-recent-text">
-                  <strong>{file.name}</strong>
-                  <span class="home-recent-time"
-                    >{formatRelativeTime(file.lastOpenedMs, locale)}</span
-                  >
+                  <span class="home-recent-title">
+                    <strong>{file.name}</strong>
+                    <span class="home-recent-time"
+                      >{formatRelativeTime(file.lastOpenedMs, locale)}</span
+                    >
+                  </span>
                   <span class="home-recent-path">{file.path}</span>
                 </span>
               </button>
@@ -125,8 +132,20 @@
             </li>
           {/each}
         </ul>
+      {:else if normalizedQuery}
+        <p class="home-recent-empty">{t("home.recent.searchEmpty")}</p>
       {:else}
-        <p class="home-recent-empty">{t("home.recent.empty")}</p>
+        <div class="home-recent-empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+            <path
+              d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"
+              stroke-width="1.4"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <p>{t("home.recent.empty")}</p>
+          <span>{t("home.dropHint")}</span>
+        </div>
       {/if}
     </div>
   </div>

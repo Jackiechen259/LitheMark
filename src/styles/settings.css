@@ -42,6 +42,15 @@
   font-weight: 600;
 }
 
+.settings-nav-item:focus-visible,
+.segmented-item:focus-visible,
+.settings-link-button:focus-visible,
+.settings-checkbox:focus-visible,
+.settings-range input[type="range"]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .settings-content {
   overflow-y: auto;
   padding: var(--space-8) var(--space-8) 6rem;
@@ -72,6 +81,14 @@
 
 .settings-section-header h2 {
   margin: 0;
+}
+
+.settings-card {
+  padding: 0.15rem var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-document);
+  box-shadow: var(--shadow-sm);
 }
 
 .settings-row {
@@ -196,12 +213,24 @@
   gap: 0.15rem;
 }
 
+.settings-recent-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .settings-recent-text strong {
+  overflow: hidden;
   font-size: 0.86rem;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-recent-time {
+  flex: none;
   color: var(--text-faint);
   font-size: 0.72rem;
 }
@@ -232,6 +261,7 @@
 
 .settings-empty {
   margin: 0;
+  padding: var(--space-4) 0;
   color: var(--text-faint);
   font-size: 0.85rem;
 }

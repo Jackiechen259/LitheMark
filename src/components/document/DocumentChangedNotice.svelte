@@ -22,10 +22,11 @@
   </span>
   <div>
     {#if kind === "modified"}
-      <button type="button" disabled={reloading} onclick={onReload}>
+      <button type="button" class="primary-button" disabled={reloading} onclick={onReload}>
         {reloading ? t("change.working") : actionLabel}
       </button>
     {/if}
-    <button type="button" onclick={onDismiss}>{t("change.dismiss")}</button>
+    <button type="button" class="secondary-button" onclick={onDismiss}>{t("change.dismiss")}</button
+    >
   </div>
 </div>

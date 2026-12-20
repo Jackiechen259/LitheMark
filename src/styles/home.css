@@ -1,5 +1,5 @@
 .home-view {
-  width: min(calc(100% - 4rem), 56rem);
+  width: min(calc(100% - 4rem), 68rem);
   max-height: calc(100% - 4rem);
   margin: var(--space-8);
   padding: var(--space-8);
@@ -12,7 +12,7 @@
 
 .home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: var(--space-8);
   align-items: start;
 }
@@ -64,35 +64,21 @@
   font-size: 0.72rem;
 }
 
-.home-secondary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+.home-shortcuts {
+  display: grid;
+  gap: var(--space-1);
   margin-top: var(--space-6);
   padding-top: var(--space-4);
   border-top: 1px solid var(--border-subtle);
 }
 
-.home-secondary button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.82rem;
-  transition: color 0.15s;
-}
-
-.home-secondary button:hover {
-  color: var(--accent);
-}
-
-.home-shortcuts {
-  display: grid;
-  gap: var(--space-1);
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
+.home-shortcuts h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--text-faint);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .home-shortcut {
@@ -104,9 +90,15 @@
 }
 
 .home-shortcut kbd {
-  color: var(--text-faint);
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--border-subtle);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  line-height: 1.5;
 }
 
 .home-recent {
@@ -138,6 +130,30 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.home-recent-search {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.home-recent-search::placeholder {
+  color: var(--text-faint);
+}
+
+.home-recent-search:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-document);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .home-recent-item {
@@ -200,12 +216,24 @@
   gap: 0.15rem;
 }
 
+.home-recent-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .home-recent-text strong {
+  overflow: hidden;
   font-size: 0.88rem;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .home-recent-time {
+  flex: none;
   color: var(--text-faint);
   font-size: 0.72rem;
 }
@@ -261,6 +289,34 @@
   line-height: 1.6;
 }
 
+.home-recent-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-8) var(--space-6);
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.home-recent-empty-state svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  color: var(--text-faint);
+}
+
+.home-recent-empty-state p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.home-recent-empty-state span {
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+
 .home-link-button {
   padding: 0;
   border: 0;
@@ -276,8 +332,44 @@
   color: var(--accent-strong);
 }
 
+.home-link-button:focus-visible,
+.home-recent-open:focus-visible,
+.home-recent-remove:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 @media (max-width: 760px) {
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * Entrance motion: the card rises once, recent rows follow with a small
+ * stagger driven by --item-index. Suppressed entirely under reduced motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .home-view {
+    animation: home-enter 0.32s var(--ease-out);
+  }
+
+  .home-recent-item {
+    animation: home-item-enter 0.28s var(--ease-out) backwards;
+    animation-delay: calc(0.08s + var(--item-index, 0) * 0.035s);
+  }
+}
+
+@keyframes home-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes home-item-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
   }
 }

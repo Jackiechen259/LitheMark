@@ -57,10 +57,12 @@ const updates = vi.hoisted(() => ({
     relaunch: vi.fn(),
   },
 }));
-// Captures the native close handler so tests can drive a real `onCloseRequested` event.
+// Captures the native close handler so tests can drive a real `onCloseRequested` event,
+// and the drag-drop handler so tests can simulate files dropped onto the window.
 const nativeWindow = vi.hoisted(() => ({
   close: vi.fn(),
   closeHandler: undefined as ((event: { preventDefault: () => void }) => Promise<void>) | undefined,
+  dragDropHandler: undefined as ((event: { payload: unknown }) => void) | undefined,
 }));
 // Captures Tauri event listeners so tests can emit a real `external-open-files` event.
 const events = vi.hoisted(() => ({
@@ -90,6 +92,10 @@ vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     onCloseRequested: vi.fn(async (handler) => {
       nativeWindow.closeHandler = handler;
+      return vi.fn();
+    }),
+    onDragDropEvent: vi.fn(async (handler) => {
+      nativeWindow.dragDropHandler = handler;
       return vi.fn();
     }),
     close: nativeWindow.close,
@@ -247,6 +253,14 @@ describe("App", () => {
     events.handlers = {};
     nativeWindow.close.mockReset();
     nativeWindow.closeHandler = undefined;
+    nativeWindow.dragDropHandler = undefined;
+  });
+
+  it("keeps the product name out of the toolbar on the home screen", () => {
+    render(App);
+
+    expect(screen.getByRole("heading", { name: "LitheMark" })).toBeVisible();
+    expect(screen.getAllByText("LitheMark")).toHaveLength(2);
   });
 
   it("opens and displays a rendered Markdown document", async () => {
@@ -690,6 +704,45 @@ describe("App", () => {
     await waitFor(() => expect(service.openDocument).toHaveBeenCalledTimes(1));
     expect(screen.getAllByRole("tab")).toHaveLength(1);
     expect(screen.getByRole("tab", { name: "dup.md" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens Markdown files dropped onto the window and ignores other types", async () => {
+    service.openDocument.mockResolvedValue(openResult("doc-drop", "dropped.md"));
+
+    render(App);
+    await waitFor(() => expect(nativeWindow.dragDropHandler).toBeDefined());
+
+    nativeWindow.dragDropHandler?.({
+      payload: { type: "enter", paths: [], position: { x: 0, y: 0 } },
+    });
+    expect(await screen.findByText("Drop to open")).toBeVisible();
+
+    nativeWindow.dragDropHandler?.({
+      payload: {
+        type: "drop",
+        paths: ["C:\\notes\\dropped.md", "C:\\notes\\picture.png"],
+        position: { x: 0, y: 0 },
+      },
+    });
+
+    expect(await screen.findByRole("tab", { name: "dropped.md" })).toBeVisible();
+    expect(service.openDocument).toHaveBeenCalledTimes(1);
+    expect(service.openDocument).toHaveBeenCalledWith("C:\\notes\\dropped.md");
+    expect(screen.queryByText("Drop to open")).not.toBeInTheDocument();
+  });
+
+  it("hides the drop overlay when the drag leaves without dropping", async () => {
+    render(App);
+    await waitFor(() => expect(nativeWindow.dragDropHandler).toBeDefined());
+
+    nativeWindow.dragDropHandler?.({
+      payload: { type: "enter", paths: [], position: { x: 0, y: 0 } },
+    });
+    expect(await screen.findByText("Drop to open")).toBeVisible();
+
+    nativeWindow.dragDropHandler?.({ payload: { type: "leave" } });
+
+    await waitFor(() => expect(screen.queryByText("Drop to open")).not.toBeInTheDocument());
   });
 
   it("skips restoring previous tabs when launch came with external files", async () => {

@@ -4,12 +4,28 @@ import { describe, expect, it, vi } from "vitest";
 import HomeView from "./HomeView.svelte";
 
 describe("HomeView", () => {
-  it("describes the local read-only experience", () => {
+  it("describes the local-first reader and editor", () => {
     render(HomeView, { props: { onOpen: vi.fn() } });
 
     expect(screen.getByRole("heading", { name: "LitheMark" })).toBeVisible();
-    expect(screen.getByText(/keeps your files local/i)).toBeVisible();
+    expect(screen.getByText(/reading and editing/i)).toBeVisible();
+    expect(screen.getByText(/stay on this machine/i)).toBeVisible();
     expect(screen.getByRole("button", { name: "Choose Markdown files" })).toBeVisible();
+  });
+
+  it("shows keyboard shortcuts without a toggle", () => {
+    render(HomeView, { props: { onOpen: vi.fn() } });
+
+    expect(screen.getByRole("heading", { name: "Keyboard shortcuts" })).toBeVisible();
+    expect(screen.getByText("Ctrl+S")).toBeVisible();
+    expect(screen.getByText("Ctrl+Tab")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Keyboard shortcuts" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer a settings control of its own", () => {
+    render(HomeView, { props: { onOpen: vi.fn() } });
+
+    expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
   });
 
   it("opens a recent file without assuming it still exists", async () => {
@@ -35,6 +51,45 @@ describe("HomeView", () => {
     render(HomeView, { props: { recentFiles: [] } });
 
     expect(screen.getByText(/No recent files yet/i)).toBeVisible();
+    expect(screen.getByText(/Drag Markdown files here/i)).toBeVisible();
+  });
+
+  it("filters recent files by name or path", async () => {
+    render(HomeView, {
+      props: {
+        recentFiles: [
+          { name: "notes.md", path: "C:\\docs\\notes.md", lastOpenedMs: 1 },
+          { name: "todo.md", path: "C:\\work\\todo.md", lastOpenedMs: 2 },
+        ],
+      },
+    });
+    const search = screen.getByRole("searchbox", { name: "Search recent files" });
+
+    await fireEvent.input(search, { target: { value: "todo" } });
+
+    expect(screen.getByRole("button", { name: /todo\.md/i })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /notes\.md/i })).not.toBeInTheDocument();
+
+    // Matching is case-insensitive and also looks at the full path.
+    await fireEvent.input(search, { target: { value: "DOCS" } });
+
+    expect(screen.getByRole("button", { name: /notes\.md/i })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /todo\.md/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a no-match message when the filter matches nothing", async () => {
+    render(HomeView, {
+      props: {
+        recentFiles: [{ name: "notes.md", path: "C:\\docs\\notes.md", lastOpenedMs: 1 }],
+      },
+    });
+
+    await fireEvent.input(screen.getByRole("searchbox", { name: "Search recent files" }), {
+      target: { value: "zzz" },
+    });
+
+    expect(screen.getByText(/No matching files/i)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /notes\.md/i })).not.toBeInTheDocument();
   });
 
   it("removes a recent file from the list", async () => {

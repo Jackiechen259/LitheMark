@@ -39,9 +39,11 @@
   {/if}
   <div>
     {#if status === "available"}
-      <button type="button" onclick={onInstall}>{t("updates.install")}</button>
+      <button type="button" class="primary-button" onclick={onInstall}
+        >{t("updates.install")}</button
+      >
     {/if}
-    <button type="button" disabled={busy} onclick={onDismiss}>
+    <button type="button" class="secondary-button" disabled={busy} onclick={onDismiss}>
       {status === "error" ? t("updates.dismiss") : t("updates.later")}
     </button>
   </div>

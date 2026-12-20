@@ -156,132 +156,138 @@
   <div class="settings-content" bind:this={scrollContainer}>
     <section id="settings-section-appearance" class="settings-section">
       <h2>{t("settings.appearance.title")}</h2>
-      <SettingsRow label={t("settings.appearance.theme")}>
-        <div class="segmented" role="group" aria-label={t("settings.appearance.theme")}>
-          {#each themeOptions as option (option.value)}
-            <button
-              type="button"
-              class="segmented-item"
-              aria-pressed={preferences.theme === option.value}
-              class:active={preferences.theme === option.value}
-              onclick={() => onChange("theme", option.value)}
-            >
-              {t(option.labelKey)}
-            </button>
-          {/each}
-        </div>
-      </SettingsRow>
-      <SettingsRow label={t("settings.appearance.locale")}>
-        <div class="segmented" role="group" aria-label={t("settings.appearance.locale")}>
-          {#each localeOptions as option (option.value)}
-            <button
-              type="button"
-              class="segmented-item"
-              aria-pressed={preferences.locale === option.value}
-              class:active={preferences.locale === option.value}
-              onclick={() => onChange("locale", option.value)}
-            >
-              {t(option.labelKey)}
-            </button>
-          {/each}
-        </div>
-      </SettingsRow>
-      <SettingsRow label={t("settings.appearance.contentFontSize")}>
-        <div class="settings-range">
-          <input
-            type="range"
-            min="0.85"
-            max="1.4"
-            step="0.01"
-            value={preferences.contentFontSize}
-            aria-label={t("settings.appearance.contentFontSize")}
-            oninput={(event) => onChange("contentFontSize", event.currentTarget.valueAsNumber)}
-          />
-          <span class="range-value">{preferences.contentFontSize.toFixed(2)} rem</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow label={t("settings.appearance.contentWidth")}>
-        <div class="settings-range">
-          <input
-            type="range"
-            min="36"
-            max="72"
-            step="1"
-            value={preferences.contentWidth}
-            aria-label={t("settings.appearance.contentWidth")}
-            oninput={(event) => onChange("contentWidth", event.currentTarget.valueAsNumber)}
-          />
-          <span class="range-value">{preferences.contentWidth} rem</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow label={t("settings.appearance.contentFont")}>
-        <div class="segmented" role="group" aria-label={t("settings.appearance.contentFont")}>
-          {#each fontOptions as option (option.value)}
-            <button
-              type="button"
-              class="segmented-item"
-              aria-pressed={preferences.contentFont === option.value}
-              class:active={preferences.contentFont === option.value}
-              onclick={() => onChange("contentFont", option.value)}
-            >
-              {t(option.labelKey)}
-            </button>
-          {/each}
-        </div>
-      </SettingsRow>
+      <div class="settings-card">
+        <SettingsRow label={t("settings.appearance.theme")}>
+          <div class="segmented" role="group" aria-label={t("settings.appearance.theme")}>
+            {#each themeOptions as option (option.value)}
+              <button
+                type="button"
+                class="segmented-item"
+                aria-pressed={preferences.theme === option.value}
+                class:active={preferences.theme === option.value}
+                onclick={() => onChange("theme", option.value)}
+              >
+                {t(option.labelKey)}
+              </button>
+            {/each}
+          </div>
+        </SettingsRow>
+        <SettingsRow label={t("settings.appearance.locale")}>
+          <div class="segmented" role="group" aria-label={t("settings.appearance.locale")}>
+            {#each localeOptions as option (option.value)}
+              <button
+                type="button"
+                class="segmented-item"
+                aria-pressed={preferences.locale === option.value}
+                class:active={preferences.locale === option.value}
+                onclick={() => onChange("locale", option.value)}
+              >
+                {t(option.labelKey)}
+              </button>
+            {/each}
+          </div>
+        </SettingsRow>
+        <SettingsRow label={t("settings.appearance.contentFontSize")}>
+          <div class="settings-range">
+            <input
+              type="range"
+              min="0.85"
+              max="1.4"
+              step="0.01"
+              value={preferences.contentFontSize}
+              aria-label={t("settings.appearance.contentFontSize")}
+              oninput={(event) => onChange("contentFontSize", event.currentTarget.valueAsNumber)}
+            />
+            <span class="range-value">{preferences.contentFontSize.toFixed(2)} rem</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow label={t("settings.appearance.contentWidth")}>
+          <div class="settings-range">
+            <input
+              type="range"
+              min="36"
+              max="72"
+              step="1"
+              value={preferences.contentWidth}
+              aria-label={t("settings.appearance.contentWidth")}
+              oninput={(event) => onChange("contentWidth", event.currentTarget.valueAsNumber)}
+            />
+            <span class="range-value">{preferences.contentWidth} rem</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow label={t("settings.appearance.contentFont")}>
+          <div class="segmented" role="group" aria-label={t("settings.appearance.contentFont")}>
+            {#each fontOptions as option (option.value)}
+              <button
+                type="button"
+                class="segmented-item"
+                aria-pressed={preferences.contentFont === option.value}
+                class:active={preferences.contentFont === option.value}
+                onclick={() => onChange("contentFont", option.value)}
+              >
+                {t(option.labelKey)}
+              </button>
+            {/each}
+          </div>
+        </SettingsRow>
+      </div>
     </section>
 
     <section id="settings-section-behavior" class="settings-section">
       <h2>{t("settings.behavior.title")}</h2>
-      <SettingsRow label={t("settings.behavior.outlineOpenByDefault")}>
-        <input
-          type="checkbox"
-          class="settings-checkbox"
-          aria-label={t("settings.behavior.outlineOpenByDefault")}
-          checked={preferences.outlineOpenByDefault}
-          onchange={(event) => onChange("outlineOpenByDefault", event.currentTarget.checked)}
-        />
-      </SettingsRow>
-      <SettingsRow label={t("settings.behavior.editorSplitPercent")}>
-        <div class="settings-range">
+      <div class="settings-card">
+        <SettingsRow label={t("settings.behavior.outlineOpenByDefault")}>
           <input
-            type="range"
-            min="20"
-            max="80"
-            step="1"
-            value={preferences.editorSplitPercent}
-            aria-label={t("settings.behavior.editorSplitPercent")}
-            oninput={(event) => onChange("editorSplitPercent", event.currentTarget.valueAsNumber)}
+            type="checkbox"
+            class="settings-checkbox"
+            aria-label={t("settings.behavior.outlineOpenByDefault")}
+            checked={preferences.outlineOpenByDefault}
+            onchange={(event) => onChange("outlineOpenByDefault", event.currentTarget.checked)}
           />
-          <span class="range-value">{preferences.editorSplitPercent}%</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow label={t("settings.behavior.restoreTabsOnLaunch")}>
-        <input
-          type="checkbox"
-          class="settings-checkbox"
-          aria-label={t("settings.behavior.restoreTabsOnLaunch")}
-          checked={preferences.restoreTabsOnLaunch}
-          onchange={(event) => onChange("restoreTabsOnLaunch", event.currentTarget.checked)}
-        />
-      </SettingsRow>
+        </SettingsRow>
+        <SettingsRow label={t("settings.behavior.editorSplitPercent")}>
+          <div class="settings-range">
+            <input
+              type="range"
+              min="20"
+              max="80"
+              step="1"
+              value={preferences.editorSplitPercent}
+              aria-label={t("settings.behavior.editorSplitPercent")}
+              oninput={(event) => onChange("editorSplitPercent", event.currentTarget.valueAsNumber)}
+            />
+            <span class="range-value">{preferences.editorSplitPercent}%</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow label={t("settings.behavior.restoreTabsOnLaunch")}>
+          <input
+            type="checkbox"
+            class="settings-checkbox"
+            aria-label={t("settings.behavior.restoreTabsOnLaunch")}
+            checked={preferences.restoreTabsOnLaunch}
+            onchange={(event) => onChange("restoreTabsOnLaunch", event.currentTarget.checked)}
+          />
+        </SettingsRow>
+      </div>
     </section>
 
     {#if isWindows}
       <section id="settings-section-windows" class="settings-section">
         <h2>{t("settings.windows.title")}</h2>
-        <SettingsRow
-          label={t("settings.windows.defaultApp")}
-          description={t("settings.windows.defaultAppHint")}
-        >
-          <button
-            type="button"
-            class="secondary-button"
-            onclick={() => void openDefaultAppsSettings()}
+        <div class="settings-card">
+          <SettingsRow
+            label={t("settings.windows.defaultApp")}
+            description={t("settings.windows.defaultAppHint")}
           >
-            {t("settings.windows.openDefaultApps")}
-          </button>
-        </SettingsRow>
+            <button
+              type="button"
+              class="secondary-button"
+              onclick={() => void openDefaultAppsSettings()}
+            >
+              {t("settings.windows.openDefaultApps")}
+            </button>
+          </SettingsRow>
+        </div>
       </section>
     {/if}
 
@@ -294,67 +300,75 @@
           </button>
         {/if}
       </div>
-      {#if preferences.recentFiles.length}
-        <ul class="settings-recent-list">
-          {#each preferences.recentFiles as file (file.path)}
-            <li class="settings-recent-item">
-              <div class="settings-recent-text">
-                <strong>{file.name}</strong>
-                <span class="settings-recent-time">
-                  {formatRelativeTime(file.lastOpenedMs, locale)}
-                </span>
-                <span class="settings-recent-path" title={file.path}>{file.path}</span>
-              </div>
-              <button
-                type="button"
-                class="settings-link-button"
-                title={t("settings.recent.remove")}
-                onclick={() => removeRecentFile(file.path)}
-              >
-                {t("settings.recent.remove")}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="settings-empty">{t("settings.recent.empty")}</p>
-      {/if}
+      <div class="settings-card">
+        {#if preferences.recentFiles.length}
+          <ul class="settings-recent-list">
+            {#each preferences.recentFiles as file (file.path)}
+              <li class="settings-recent-item">
+                <div class="settings-recent-text">
+                  <span class="settings-recent-title">
+                    <strong>{file.name}</strong>
+                    <span class="settings-recent-time">
+                      {formatRelativeTime(file.lastOpenedMs, locale)}
+                    </span>
+                  </span>
+                  <span class="settings-recent-path" title={file.path}>{file.path}</span>
+                </div>
+                <button
+                  type="button"
+                  class="settings-link-button"
+                  title={t("settings.recent.remove")}
+                  onclick={() => removeRecentFile(file.path)}
+                >
+                  {t("settings.recent.remove")}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="settings-empty">{t("settings.recent.empty")}</p>
+        {/if}
+      </div>
     </section>
 
     <section id="settings-section-updates" class="settings-section">
       <h2>{t("settings.updates.title")}</h2>
-      <SettingsRow label={t("settings.updates.checkAutomatically")}>
-        <input
-          type="checkbox"
-          class="settings-checkbox"
-          aria-label={t("settings.updates.checkAutomatically")}
-          checked={preferences.updateChecksEnabled}
-          onchange={(event) => onChange("updateChecksEnabled", event.currentTarget.checked)}
-        />
-      </SettingsRow>
-      <SettingsRow label={t("settings.updates.checkNow")}>
-        <button
-          type="button"
-          class="secondary-button"
-          disabled={updateBusy}
-          onclick={() => void updates.check()}
-        >
-          {updateActionLabel}
-        </button>
-      </SettingsRow>
+      <div class="settings-card">
+        <SettingsRow label={t("settings.updates.checkAutomatically")}>
+          <input
+            type="checkbox"
+            class="settings-checkbox"
+            aria-label={t("settings.updates.checkAutomatically")}
+            checked={preferences.updateChecksEnabled}
+            onchange={(event) => onChange("updateChecksEnabled", event.currentTarget.checked)}
+          />
+        </SettingsRow>
+        <SettingsRow label={t("settings.updates.checkNow")}>
+          <button
+            type="button"
+            class="secondary-button"
+            disabled={updateBusy}
+            onclick={() => void updates.check()}
+          >
+            {updateActionLabel}
+          </button>
+        </SettingsRow>
+      </div>
     </section>
 
     <section id="settings-section-about" class="settings-section">
       <h2>{t("settings.about.title")}</h2>
-      <SettingsRow label={t("settings.about.version")}>
-        <span class="settings-value">{version}</span>
-      </SettingsRow>
-      <SettingsRow label={t("settings.about.license")}>
-        <span class="settings-value">{t("settings.about.licenseValue")}</span>
-      </SettingsRow>
-      <SettingsRow label={t("settings.about.configPath")}>
-        <span class="settings-value settings-value-mono" title={configPath}>{configPath}</span>
-      </SettingsRow>
+      <div class="settings-card">
+        <SettingsRow label={t("settings.about.version")}>
+          <span class="settings-value">{version}</span>
+        </SettingsRow>
+        <SettingsRow label={t("settings.about.license")}>
+          <span class="settings-value">{t("settings.about.licenseValue")}</span>
+        </SettingsRow>
+        <SettingsRow label={t("settings.about.configPath")}>
+          <span class="settings-value settings-value-mono" title={configPath}>{configPath}</span>
+        </SettingsRow>
+      </div>
     </section>
   </div>
 </div>

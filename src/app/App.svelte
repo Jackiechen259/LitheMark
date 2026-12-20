@@ -6,6 +6,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
 
   import ContextMenu from "../components/common/ContextMenu.svelte";
+  import DropOverlay from "../components/common/DropOverlay.svelte";
   import ErrorNotice from "../components/common/ErrorNotice.svelte";
   import UnsavedChangesDialog from "../components/common/UnsavedChangesDialog.svelte";
   import UpdateNotice from "../components/common/UpdateNotice.svelte";
@@ -127,6 +128,8 @@
   // started from onMount need it to drop their resources after unmount.
   let externalActivationDisposed = false;
   let stopExternalListener: UnlistenFn | undefined;
+  let stopDragListener: UnlistenFn | undefined;
+  let dragOverlayVisible = $state(false);
 
   const activeTab = $derived(appState.activeTab);
   const statusText = $derived(
@@ -260,6 +263,24 @@
         .catch(() => {
           // The browser-only test environment has no native close event.
         });
+      // Files dragged from Explorer land here. enter/over show the target frame,
+      // leave hides it, and drop funnels through the same path as OS activations.
+      void currentWindow
+        .onDragDropEvent((event) => {
+          if (event.payload.type === "drop") {
+            dragOverlayVisible = false;
+            void openDroppedFiles(event.payload.paths);
+          } else {
+            dragOverlayVisible = event.payload.type !== "leave";
+          }
+        })
+        .then((unlisten) => {
+          if (disposed) unlisten();
+          else stopDragListener = unlisten;
+        })
+        .catch(() => {
+          // The browser-only test environment has no native drag events.
+        });
     } catch {
       // The browser-only test environment has no native window metadata.
     }
@@ -298,6 +319,7 @@
       stopIndexListener?.();
       stopCloseListener?.();
       stopExternalListener?.();
+      stopDragListener?.();
       window.clearInterval(changePoll);
       window.removeEventListener("keydown", listener);
       window.removeEventListener("contextmenu", contextMenuListener);
@@ -392,6 +414,17 @@
       if (appState.activateByPath(path)) continue;
       await loadDocument(path);
     }
+  }
+
+  /**
+   * Open files dropped onto the window. Anything that is not Markdown is
+   * ignored rather than surfacing an error, since users drag whole folders
+   * around; everything else reuses the external-activation path so tabs,
+   * recents and error handling behave identically.
+   */
+  async function openDroppedFiles(paths: string[]) {
+    const markdown = paths.filter((path) => /(\.md|\.markdown)$/i.test(path));
+    await openExternalPaths(markdown);
   }
 
   /** Reopen the tabs that were present when LitheMark last closed, skipping any that vanished. */
@@ -898,6 +931,7 @@
         saving={activeTab?.editStatus === "saving"}
         onEdit={toggleEditing}
         onSave={saveActiveEdit}
+        compactIdentity={!activeTab && appState.view !== "settings"}
       />
       {#if appState.tabs.length && appState.view !== "settings"}
         <TabBar
@@ -1048,10 +1082,11 @@
           preferences.recentFiles.filter((file) => file.path !== path),
         )}
       onClearRecent={() => handlePreferenceChange("recentFiles", [])}
-      onOpenSettings={() => appState.openSettings()}
     />
   {/if}
 </AppShell>
+
+<DropOverlay open={dragOverlayVisible} />
 
 {#if contextMenu}
   <!-- Each opening is its own menu: reusing the instance would keep the old placement. -->

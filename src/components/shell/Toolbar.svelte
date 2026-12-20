@@ -20,6 +20,7 @@
     saving,
     onEdit,
     onSave,
+    compactIdentity = false,
   }: {
     title: string;
     path?: string;
@@ -37,19 +38,22 @@
     saving: boolean;
     onEdit: () => void | Promise<void>;
     onSave: () => void | Promise<void>;
+    compactIdentity?: boolean;
   } = $props();
 </script>
 
-<div class="toolbar">
-  <div class="brand-mark" aria-hidden="true">
-    <AppIcon size={32} />
-  </div>
-  <div class="document-identity">
-    <strong>{inSettings ? t("settings.title") : title}</strong>
-    {#if !inSettings}
-      <span title={path}>{path ?? t("toolbar.identityFallback")}</span>
-    {/if}
-  </div>
+<div class="toolbar" class:compact-identity={compactIdentity}>
+  {#if !compactIdentity}
+    <div class="brand-mark" aria-hidden="true">
+      <AppIcon size={32} />
+    </div>
+    <div class="document-identity">
+      <strong>{inSettings ? t("settings.title") : title}</strong>
+      {#if !inSettings}
+        <span title={path}>{path ?? t("toolbar.identityFallback")}</span>
+      {/if}
+    </div>
+  {/if}
   <div class="toolbar-actions">
     {#if inSettings}
       <button type="button" class="primary-button" onclick={onCloseSettings}>
