@@ -104,4 +104,23 @@ describe("HomeView", () => {
     await fireEvent.click(screen.getByRole("button", { name: /Remove from recent/i }));
     expect(onRemoveRecent).toHaveBeenCalledWith("C:\\docs\\gone.md");
   });
+
+  it("resets the search query and shows the empty state when recent files are cleared", async () => {
+    const { rerender } = render(HomeView, {
+      props: {
+        recentFiles: [{ name: "notes.md", path: "C:\\docs\\notes.md", lastOpenedMs: 1 }],
+        onClearRecent: vi.fn(),
+      },
+    });
+
+    await fireEvent.input(screen.getByRole("searchbox", { name: "Search recent files" }), {
+      target: { value: "zzz" },
+    });
+    expect(screen.getByText(/No matching files/i)).toBeVisible();
+
+    await rerender({ recentFiles: [], onClearRecent: vi.fn() });
+
+    expect(screen.getByText(/No recent files yet/i)).toBeVisible();
+    expect(screen.queryByText(/No matching files/i)).not.toBeInTheDocument();
+  });
 });

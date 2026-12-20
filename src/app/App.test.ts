@@ -257,10 +257,11 @@ describe("App", () => {
   });
 
   it("keeps the product name out of the toolbar on the home screen", () => {
-    render(App);
+    const { container } = render(App);
+    const toolbar = container.querySelector(".toolbar") as HTMLElement;
 
     expect(screen.getByRole("heading", { name: "LitheMark" })).toBeVisible();
-    expect(screen.getAllByText("LitheMark")).toHaveLength(2);
+    expect(within(toolbar).queryByText("LitheMark")).not.toBeInTheDocument();
   });
 
   it("opens and displays a rendered Markdown document", async () => {
@@ -743,6 +744,60 @@ describe("App", () => {
     nativeWindow.dragDropHandler?.({ payload: { type: "leave" } });
 
     await waitFor(() => expect(screen.queryByText("Drop to open")).not.toBeInTheDocument());
+  });
+
+  it("does not show the drop overlay or open files when only non-Markdown paths are dragged", async () => {
+    render(App);
+    await waitFor(() => expect(nativeWindow.dragDropHandler).toBeDefined());
+
+    nativeWindow.dragDropHandler?.({
+      payload: {
+        type: "enter",
+        paths: ["C:\\notes\\picture.png", "C:\\notes\\folder.md\\", "C:\\notes\\.md"],
+        position: { x: 0, y: 0 },
+      },
+    });
+    nativeWindow.dragDropHandler?.({
+      payload: { type: "over", position: { x: 10, y: 10 } },
+    });
+    expect(screen.queryByText("Drop to open")).not.toBeInTheDocument();
+
+    nativeWindow.dragDropHandler?.({
+      payload: {
+        type: "drop",
+        paths: ["C:\\notes\\picture.png", "C:\\notes\\folder.md\\", "C:\\notes\\.md"],
+        position: { x: 10, y: 10 },
+      },
+    });
+
+    expect(service.openDocument).not.toHaveBeenCalled();
+  });
+
+  it("ignores dragged files while the unsaved-changes dialog is open", async () => {
+    await openAndEditSingleDirtyTab();
+    service.openDocument.mockClear();
+
+    requestAppClose();
+    await screen.findByRole("alertdialog");
+
+    nativeWindow.dragDropHandler?.({
+      payload: {
+        type: "enter",
+        paths: ["C:\\notes\\dropped.md"],
+        position: { x: 0, y: 0 },
+      },
+    });
+    expect(screen.queryByText("Drop to open")).not.toBeInTheDocument();
+
+    nativeWindow.dragDropHandler?.({
+      payload: {
+        type: "drop",
+        paths: ["C:\\notes\\dropped.md"],
+        position: { x: 0, y: 0 },
+      },
+    });
+
+    expect(service.openDocument).not.toHaveBeenCalled();
   });
 
   it("skips restoring previous tabs when launch came with external files", async () => {

@@ -128,8 +128,8 @@
   // started from onMount need it to drop their resources after unmount.
   let externalActivationDisposed = false;
   let stopExternalListener: UnlistenFn | undefined;
-  let stopDragListener: UnlistenFn | undefined;
   let dragOverlayVisible = $state(false);
+  let dragHasMarkdown = true;
 
   const activeTab = $derived(appState.activeTab);
   const statusText = $derived(
@@ -208,6 +208,7 @@
     let disposed = false;
     let stopIndexListener: UnlistenFn | undefined;
     let stopCloseListener: UnlistenFn | undefined;
+    let stopDragListener: UnlistenFn | undefined;
     void listen<DocumentIndexReady>("document-index-ready", (event) => {
       appState.completeIndex(event.payload);
     }).then((unlisten) => {
@@ -267,11 +268,25 @@
       // leave hides it, and drop funnels through the same path as OS activations.
       void currentWindow
         .onDragDropEvent((event) => {
+          if (unsavedPrompt || closeDecisionInFlight) {
+            dragOverlayVisible = false;
+            dragHasMarkdown = true;
+            return;
+          }
           if (event.payload.type === "drop") {
             dragOverlayVisible = false;
+            dragHasMarkdown = true;
             void openDroppedFiles(event.payload.paths);
+          } else if (event.payload.type === "enter") {
+            dragHasMarkdown =
+              event.payload.paths.length === 0 ||
+              event.payload.paths.some((path) => isMarkdownPath(path));
+            dragOverlayVisible = dragHasMarkdown;
+          } else if (event.payload.type === "over") {
+            dragOverlayVisible = dragHasMarkdown;
           } else {
-            dragOverlayVisible = event.payload.type !== "leave";
+            dragOverlayVisible = false;
+            dragHasMarkdown = true;
           }
         })
         .then((unlisten) => {
@@ -416,6 +431,11 @@
     }
   }
 
+  /** Matches a file name (not a bare `.md` dotfile or trailing directory slash) ending in `.md` or `.markdown`. */
+  function isMarkdownPath(path: string): boolean {
+    return /(?:^|[\\/])[^\\/]+\.(?:md|markdown)$/i.test(path);
+  }
+
   /**
    * Open files dropped onto the window. Anything that is not Markdown is
    * ignored rather than surfacing an error, since users drag whole folders
@@ -423,7 +443,7 @@
    * recents and error handling behave identically.
    */
   async function openDroppedFiles(paths: string[]) {
-    const markdown = paths.filter((path) => /(\.md|\.markdown)$/i.test(path));
+    const markdown = paths.filter((path) => isMarkdownPath(path));
     await openExternalPaths(markdown);
   }
 

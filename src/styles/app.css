@@ -211,7 +211,6 @@
   display: flex;
   gap: var(--space-1);
   min-width: 0;
-  margin-bottom: -1px;
   padding: 0 var(--space-3);
   overflow-x: auto;
   scrollbar-width: thin;
@@ -233,7 +232,6 @@
 .tab-item.active {
   color: var(--text-primary);
   background: var(--surface-document);
-  box-shadow: 0 1px 0 var(--surface-document);
 }
 
 .tab-item > [role="tab"] {
@@ -368,23 +366,9 @@
   padding: 0.4rem;
 }
 
-.primary-button:focus-visible,
-.secondary-button:focus-visible,
-.status-button:focus-visible,
 .title-bar-button:focus-visible,
 .tab-item > [role="tab"]:focus-visible,
 .tab-close:focus-visible,
-.outline-panel button:focus-visible,
-.search-controls button:focus-visible,
-.search-results button:focus-visible,
-.command-palette button:focus-visible,
-.context-menu-item:focus-visible,
-.document-change-notice button:focus-visible,
-.update-notice button:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
-}
-
 .outline-panel button:focus-visible {
   outline-offset: -2px;
 }

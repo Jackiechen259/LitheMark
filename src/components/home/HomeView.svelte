@@ -33,6 +33,14 @@
       : recentFiles,
   );
 
+  // Reset the filter when the list becomes empty so returning users never get
+  // stuck on the "no matching files" message with the search input unmounted.
+  $effect(() => {
+    if (recentFiles.length === 0 && recentQuery !== "") {
+      recentQuery = "";
+    }
+  });
+
   const shortcuts = $derived([
     { label: t("home.shortcuts.open"), keys: "Ctrl+O" },
     { label: t("home.shortcuts.close"), keys: "Ctrl+W" },
@@ -72,7 +80,14 @@
       <div class="home-recent-header">
         <h2>{t("home.recent.title")}</h2>
         {#if recentFiles.length && onClearRecent}
-          <button type="button" class="home-link-button" onclick={onClearRecent}>
+          <button
+            type="button"
+            class="home-link-button"
+            onclick={() => {
+              recentQuery = "";
+              onClearRecent();
+            }}
+          >
             {t("home.recent.clear")}
           </button>
         {/if}
@@ -87,7 +102,7 @@
         />
       {/if}
       {#if filteredRecentFiles.length}
-        <ul class="home-recent-list">
+        <ul class="home-recent-list" class:filtering={Boolean(normalizedQuery)}>
           {#each filteredRecentFiles as file, index (file.path)}
             <li class="home-recent-item" style="--item-index: {index}">
               <button
@@ -132,7 +147,7 @@
             </li>
           {/each}
         </ul>
-      {:else if normalizedQuery}
+      {:else if recentFiles.length && normalizedQuery}
         <p class="home-recent-empty">{t("home.recent.searchEmpty")}</p>
       {:else}
         <div class="home-recent-empty-state">

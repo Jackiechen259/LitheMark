@@ -151,6 +151,7 @@
 }
 
 .home-recent-search:focus-visible {
+  outline: none;
   border-color: var(--accent);
   background: var(--surface-document);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
@@ -332,13 +333,6 @@
   color: var(--accent-strong);
 }
 
-.home-link-button:focus-visible,
-.home-recent-open:focus-visible,
-.home-recent-remove:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
-}
-
 @media (max-width: 760px) {
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -354,7 +348,7 @@
     animation: home-enter 0.32s var(--ease-out);
   }
 
-  .home-recent-item {
+  .home-recent-list:not(.filtering) .home-recent-item {
     animation: home-item-enter 0.28s var(--ease-out) backwards;
     animation-delay: calc(0.08s + var(--item-index, 0) * 0.035s);
   }

@@ -42,15 +42,6 @@
   font-weight: 600;
 }
 
-.settings-nav-item:focus-visible,
-.segmented-item:focus-visible,
-.settings-link-button:focus-visible,
-.settings-checkbox:focus-visible,
-.settings-range input[type="range"]:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
-}
-
 .settings-content {
   overflow-y: auto;
   padding: var(--space-8) var(--space-8) 6rem;
@@ -188,7 +179,7 @@
   display: grid;
   gap: var(--space-1);
   margin: 0;
-  padding: 0;
+  padding: var(--space-2) 0;
   list-style: none;
 }
 
@@ -197,7 +188,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   border-radius: var(--radius-md);
   transition: background-color 0.15s;
 }
