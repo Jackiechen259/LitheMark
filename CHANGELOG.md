@@ -4,6 +4,42 @@ All notable changes to LitheMark are documented in this file.
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-24
+
+### Added
+
+- A redesigned home screen with a filterable recent-file list, a keyboard shortcut reference,
+  and drag-and-drop opening: drop one or more `.md` or `.markdown` files anywhere on the window
+  to open them.
+- A compact, integrated title bar: open tabs and document actions share the top chrome, with
+  back-to-home navigation from the LitheMark brand mark, and a single-row toolbar when reading
+  with tabs open.
+- Reader navigation and feedback: live reading progress and active heading tracking, an outline
+  panel that can be filtered, resized, and closed, and code blocks with copy buttons that confirm
+  the copy.
+- Editor workspace controls: a formatting toolbar for bold, italic, inline code, headings,
+  links, quotes, task items, and code blocks; source, split, and preview view modes; and a
+  command palette empty state when no command matches.
+- Appearance font controls in the status bar (A− / 100% / A+) with `Ctrl/Cmd+=`,
+  `Ctrl/Cmd+-`, and `Ctrl/Cmd+0` shortcuts, plus `Ctrl/Cmd+E` to toggle edit/preview and
+  `Ctrl/Cmd+\` for the outline.
+- Toast confirmations for saved changes, copied paths, links, code, and config paths, and font
+  size changes.
+- Settings now offer a live typography specimen with reset-to-defaults, and a copy button for
+  the configuration path.
+- Leaving edit mode with unsaved changes asks for confirmation before leaving, alongside the
+  existing close-tab and quit prompts.
+
+### Changed
+
+- Title bar controls, toolbar actions, settings navigation, outline, search, and editor styling
+  have been unified and refined across light and dark themes; the settings button uses a new
+  two-slider tune icon.
+- Search results can be collapsed with a toggle, show an explicit no-results state, and keep
+  keyboard navigation between matches.
+- The shell follows system color-scheme changes live, updates the reading status in the status
+  bar as the document scrolls, and shows a toast when a clipboard action succeeds.
+
 ## 0.1.3 - 2026-08-15
 
 ### Added
