@@ -1,43 +1,55 @@
 :root {
   color-scheme: light dark;
   --font-ui:
-    Inter, "Segoe UI Variable Text", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+    "Segoe UI Variable Text", "Segoe UI Variable", Inter, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --font-content:
-    "Iowan Old Style", Constantia, Charter, Georgia, Cambria, "Times New Roman", serif;
-  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+    "Iowan Old Style", Constantia, Charter, Georgia, Cambria, "Noto Serif SC", "Songti SC",
+    "Times New Roman", serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
 
-  /* Ink & paper: warm neutrals, a deep teal ink accent, ochre highlights. */
-  --text-primary: #26221a;
-  --text-secondary: #6c6455;
-  --text-faint: #999080;
-  --surface-app: #f3f0e8;
-  --surface-document: #fcfbf7;
-  --surface-panel: #edeadf;
-  --surface-elevated: #faf8f2;
-  --surface-hover: #e9e4d6;
-  --surface-active: #dfd9c8;
-  --border-subtle: #e2dccb;
-  --border-strong: #c6bda6;
-  --accent: #1c6e5b;
-  --accent-strong: #144e40;
+  /* Cotton Rag & Cobalt Ink: cool-neutral archival paper paired with the app icon's cobalt accent. */
+  --text-primary: #161b26;
+  --text-secondary: #525c70;
+  --text-faint: #7b8499;
+  --surface-app: #f3f5f8;
+  --surface-document: #fdfdfe;
+  --surface-panel: #eaedf2;
+  --surface-elevated: #ffffff;
+  --surface-hover: #e5e9f0;
+  --surface-active: #dae0eb;
+  --border-subtle: #dfe4ec;
+  --border-strong: #c2cad8;
+  --accent: #2b59d4;
+  --accent-strong: #1f44ad;
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
   --accent-contrast: #ffffff;
-  --accent-2: #a97e2e;
-  --danger: #bb4438;
+  --accent-2: #c47f17;
+  --danger: #c8372d;
+  --success: #1b7f56;
 
-  --shadow-sm: 0 1px 2px rgba(62, 52, 30, 0.05);
-  --shadow-md: 0 1px 3px rgba(62, 52, 30, 0.05), 0 8px 24px rgba(62, 52, 30, 0.08);
-  --shadow-lg: 0 2px 6px rgba(62, 52, 30, 0.05), 0 20px 56px rgba(62, 52, 30, 0.14);
+  /* Syntax highlighting tokens for the source editor. */
+  --syntax-heading: #1f44ad;
+  --syntax-keyword: #7c3aed;
+  --syntax-link: #0f766e;
+  --syntax-code: #b45309;
+  --syntax-quote: #525c70;
+  --syntax-meta: #7b8499;
+  --syntax-strong: #161b26;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 2px 6px rgba(15, 23, 42, 0.06), 0 20px 52px rgba(15, 23, 42, 0.14);
   --shadow-soft: var(--shadow-lg);
 
   --radius-sm: 0.375rem;
-  --radius-md: 0.55rem;
-  --radius-lg: 0.8rem;
-  --radius-xl: 1.1rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
 
-  --focus-ring: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  --control-height: 2.15rem;
-  --toolbar-height: 3.4rem;
+  --focus-ring: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  --control-height: 1.95rem;
+  --toolbar-height: 2.75rem;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 

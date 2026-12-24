@@ -829,4 +829,126 @@ describe("App", () => {
     expect(await screen.findByRole("tab", { name: "old.md" })).toBeVisible();
     expect(service.openDocument).toHaveBeenCalledWith("C:\\notes\\old.md");
   });
+
+  it("uses UnsavedChangesDialog when leaving dirty edit mode", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm");
+    await openAndEditSingleDirtyTab();
+    service.saveEdit.mockResolvedValue(saveResult("doc-a", "a.md"));
+
+    // Cancel keeps edit mode open without calling window.confirm.
+    await fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    let dialog = await screen.findByRole("alertdialog");
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(dialog).toHaveTextContent("Save changes to a.md before leaving edit mode?");
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Markdown source editor")).toBeVisible();
+
+    // Don't Save discards the draft and returns to read mode.
+    await fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    dialog = await screen.findByRole("alertdialog");
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Don't Save" }));
+    await waitFor(() => expect(service.discardEdit).toHaveBeenCalledWith("doc-a"));
+    expect(screen.queryByLabelText("Markdown source editor")).not.toBeInTheDocument();
+
+    // Re-enter edit mode and choose Save.
+    await fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByLabelText("Markdown source editor");
+    await fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    dialog = await screen.findByRole("alertdialog");
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(service.saveEdit).toHaveBeenCalledWith("doc-a", 1));
+    expect(await screen.findByText("Saved changes")).toBeVisible();
+    expect(screen.queryByLabelText("Markdown source editor")).not.toBeInTheDocument();
+
+    confirmSpy.mockRestore();
+  });
+
+  it("opens read-mode search from the toolbar Find button and routes Ctrl+F to editor while editing", async () => {
+    service.selectMarkdownFiles.mockResolvedValue(["C:\\notes\\find.md"]);
+    service.openDocument.mockResolvedValue(openResult("doc-find", "find.md"));
+    service.beginEdit.mockResolvedValue({
+      documentId: "doc-find",
+      documentRevision: 1,
+      draftRevision: 1,
+      totalChars: 8,
+      lineCount: 1,
+      dirty: false,
+    });
+    service.getEditorChunk.mockResolvedValue({
+      documentId: "doc-find",
+      draftRevision: 1,
+      startChar: 0,
+      nextChar: 8,
+      totalChars: 8,
+      text: "# Hello",
+    });
+
+    render(App);
+    await fireEvent.click(screen.getByRole("button", { name: "Open file" }));
+    await screen.findByRole("heading", { name: "Hello" });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Find in document" }));
+    expect(await screen.findByRole("searchbox", { name: "Search document" })).toBeVisible();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByLabelText("Markdown source editor");
+    expect(screen.queryByRole("searchbox", { name: "Search document" })).not.toBeInTheDocument();
+
+    await fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    expect(screen.queryByRole("searchbox", { name: "Search document" })).not.toBeInTheDocument();
+  });
+
+  it("copies the document path and shows toast feedback when clicking the path button", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    service.selectMarkdownFiles.mockResolvedValue(["C:\\notes\\copy.md"]);
+    service.openDocument.mockResolvedValue(openResult("doc-copy", "copy.md"));
+
+    render(App);
+    await fireEvent.click(screen.getByRole("button", { name: "Open file" }));
+    await screen.findByRole("heading", { name: "Hello" });
+
+    await fireEvent.click(screen.getByRole("button", { name: "C:\\notes\\copy.md" }));
+
+    expect(writeText).toHaveBeenCalledWith("C:\\notes\\copy.md");
+    expect(await screen.findByText("File path copied")).toBeVisible();
+  });
+
+  it("hosts tabs and toolbar actions inside the single-row title bar", async () => {
+    service.selectMarkdownFiles.mockResolvedValue(["C:\\notes\\single.md"]);
+    service.openDocument.mockResolvedValue(openResult("doc-single", "single.md"));
+
+    const { container } = render(App);
+    await fireEvent.click(screen.getByRole("button", { name: "Open file" }));
+    await screen.findByRole("heading", { name: "Hello" });
+
+    const titleBar = container.querySelector(".title-bar") as HTMLElement;
+    expect(within(titleBar).getByRole("tab", { name: "single.md" })).toBeVisible();
+    expect(within(titleBar).getByRole("button", { name: "Open file" })).toBeVisible();
+    expect(within(titleBar).getByRole("button", { name: "Edit" })).toBeVisible();
+    expect(within(titleBar).getByRole("button", { name: "Minimize" })).toBeVisible();
+    expect(within(titleBar).queryByText("LitheMark")).not.toBeInTheDocument();
+  });
+
+  it("returns to home when clicking the top logo while keeping open tabs available", async () => {
+    service.selectMarkdownFiles.mockResolvedValue(["C:\\notes\\keep.md"]);
+    service.openDocument.mockResolvedValue(openResult("doc-keep", "keep.md"));
+
+    render(App);
+    await fireEvent.click(screen.getByRole("button", { name: "Open file" }));
+    await screen.findByRole("heading", { name: "Hello" });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Back to home" }));
+
+    expect(await screen.findByRole("heading", { name: "LitheMark" })).toBeVisible();
+    const tab = screen.getByRole("tab", { name: "keep.md" });
+    expect(tab).toBeVisible();
+    expect(tab).toHaveAttribute("aria-selected", "false");
+    expect(document.title).toBe("LitheMark");
+
+    await fireEvent.click(tab);
+    expect(await screen.findByRole("heading", { name: "Hello" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "keep.md" })).toHaveAttribute("aria-selected", "true");
+  });
 });

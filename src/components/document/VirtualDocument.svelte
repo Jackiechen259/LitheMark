@@ -14,12 +14,18 @@
     onScroll,
     onExternalError,
     onInternalLink,
+    onProgress,
+    onActiveHeading,
+    onCopyCode,
   }: {
     tab: DocumentTab;
     jump: HeadingJump | null;
     onScroll: (scrollTop: number) => void;
     onExternalError: (message: string) => void;
     onInternalLink: (blockId: number, slug: string) => void;
+    onProgress?: (progress: number) => void;
+    onActiveHeading?: (blockId: number | null) => void;
+    onCopyCode?: () => void;
   } = $props();
 
   let scrollElement = $state<HTMLElement | null>(null);
@@ -37,6 +43,33 @@
     initialOffset: () => tab.scrollTop,
     getItemKey: (index) => index,
   });
+
+  function reportVirtualMetrics(el: HTMLElement) {
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    const progress = maxScroll > 0 ? Math.min(1, Math.max(0, el.scrollTop / maxScroll)) : 0;
+    onProgress?.(progress);
+
+    const headings = tab.headings;
+    if (!headings.length) {
+      onActiveHeading?.(null);
+      return;
+    }
+    const items = $virtualizer.getVirtualItems();
+    const firstIndex = items[0]?.index ?? 0;
+    let low = 0;
+    let high = headings.length - 1;
+    let found = -1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (headings[mid].blockId <= firstIndex) {
+        found = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    onActiveHeading?.(headings[Math.max(0, found)].blockId);
+  }
 
   $effect(() => {
     const nextKey = `${tab.documentId}:${tab.metadata.revision}`;
@@ -64,6 +97,7 @@
     if (missing && tab.indexComplete) {
       void fetchAround(missing.index);
     }
+    if (scrollElement) reportVirtualMetrics(scrollElement);
   });
 
   $effect(() => {
@@ -151,6 +185,7 @@
     if (!(element instanceof HTMLElement) || scrollFrame !== null) return;
     scrollFrame = requestAnimationFrame(() => {
       onScroll(element.scrollTop);
+      reportVirtualMetrics(element);
       scrollFrame = null;
     });
   }
@@ -185,7 +220,7 @@
       >
         {#if block}
           <div use:measureBlock data-index={item.index} data-block-id={block.id}>
-            <MarkdownBlock {block} documentId={tab.documentId} />
+            <MarkdownBlock {block} documentId={tab.documentId} {onCopyCode} />
           </div>
         {:else}
           <div class="block-placeholder" style={`height: ${item.size}px`} aria-hidden="true"></div>

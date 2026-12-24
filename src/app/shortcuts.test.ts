@@ -11,6 +11,11 @@ function actions(): ShortcutActions {
     find: vi.fn(),
     save: vi.fn(),
     openSettings: vi.fn(),
+    toggleOutline: vi.fn(),
+    toggleEditing: vi.fn(),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
+    zoomReset: vi.fn(),
   };
 }
 
@@ -55,5 +60,37 @@ describe("handleShortcut", () => {
 
     expect(handlers.nextTab).toHaveBeenCalledOnce();
     expect(handlers.previousTab).toHaveBeenCalledOnce();
+  });
+
+  it("toggles outline and edit mode", () => {
+    const handlers = actions();
+    handleShortcut(new KeyboardEvent("keydown", { key: "\\", ctrlKey: true }), handlers);
+    handleShortcut(new KeyboardEvent("keydown", { key: "e", ctrlKey: true }), handlers);
+
+    expect(handlers.toggleOutline).toHaveBeenCalledOnce();
+    expect(handlers.toggleEditing).toHaveBeenCalledOnce();
+  });
+
+  it("ignores Ctrl+E when focus is inside a plain input field", () => {
+    const handlers = actions();
+    const input = document.createElement("input");
+    document.body.append(input);
+    const event = new KeyboardEvent("keydown", { key: "e", ctrlKey: true, bubbles: true });
+    input.dispatchEvent(event);
+    handleShortcut(event, handlers);
+    input.remove();
+
+    expect(handlers.toggleEditing).not.toHaveBeenCalled();
+  });
+
+  it("handles reading zoom shortcuts", () => {
+    const handlers = actions();
+    handleShortcut(new KeyboardEvent("keydown", { key: "=", ctrlKey: true }), handlers);
+    handleShortcut(new KeyboardEvent("keydown", { key: "-", ctrlKey: true }), handlers);
+    handleShortcut(new KeyboardEvent("keydown", { key: "0", ctrlKey: true }), handlers);
+
+    expect(handlers.zoomIn).toHaveBeenCalledOnce();
+    expect(handlers.zoomOut).toHaveBeenCalledOnce();
+    expect(handlers.zoomReset).toHaveBeenCalledOnce();
   });
 });

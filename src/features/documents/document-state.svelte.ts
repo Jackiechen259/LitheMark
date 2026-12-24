@@ -9,6 +9,7 @@ export class AppState {
   tabs = $state<DocumentTab[]>([]);
   activeDocumentId = $state<string | null>(null);
   #pendingIndexes = new Map<string, DocumentIndexReady>();
+  #viewBeforeSettings: "documents" | "home" = "documents";
 
   activeTab = $derived(this.tabs.find((tab) => tab.documentId === this.activeDocumentId) ?? null);
 
@@ -35,6 +36,7 @@ export class AppState {
       });
     }
     this.activeDocumentId = result.document.id;
+    this.view = "documents";
     const pending = this.#pendingIndexes.get(result.document.id);
     if (pending) {
       this.#pendingIndexes.delete(result.document.id);
@@ -58,6 +60,7 @@ export class AppState {
   activate(documentId: string) {
     if (this.tabs.some((tab) => tab.documentId === documentId)) {
       this.activeDocumentId = documentId;
+      this.view = "documents";
     }
   }
 
@@ -74,6 +77,7 @@ export class AppState {
     );
     if (tab) {
       this.activeDocumentId = tab.documentId;
+      this.view = "documents";
       return true;
     }
     return false;
@@ -89,13 +93,22 @@ export class AppState {
       const replacement = this.tabs[Math.min(index, this.tabs.length - 1)];
       this.activeDocumentId = replacement?.documentId ?? null;
     }
+    if (this.tabs.length === 0 && this.view === "home") {
+      this.view = "documents";
+    }
   }
 
   cycle(direction: 1 | -1) {
+    if (this.tabs.length === 0) return;
+    if (this.view === "home" && this.tabs.length === 1) {
+      this.view = "documents";
+      return;
+    }
     if (this.tabs.length < 2) return;
     const current = this.tabs.findIndex((tab) => tab.documentId === this.activeDocumentId);
     const next = (current + direction + this.tabs.length) % this.tabs.length;
     this.activeDocumentId = this.tabs[next].documentId;
+    this.view = "documents";
   }
 
   updateScroll(documentId: string, scrollTop: number) {
@@ -127,14 +140,21 @@ export class AppState {
     this.sidebarOpen = !this.sidebarOpen;
   }
 
-  view = $state<"documents" | "settings">("documents");
+  view = $state<"documents" | "home" | "settings">("documents");
+
+  openHome() {
+    this.view = "home";
+  }
 
   openSettings() {
+    if (this.view !== "settings") {
+      this.#viewBeforeSettings = this.view;
+    }
     this.view = "settings";
   }
 
   closeSettings() {
-    this.view = "documents";
+    this.view = this.#viewBeforeSettings;
   }
 }
 

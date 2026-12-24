@@ -128,4 +128,25 @@ describe("TitleBar", () => {
 
     expect(nativeWindow.onResized).toHaveBeenCalledTimes(1);
   });
+
+  it("hides the brand text in compact mode while keeping the icon and drag zone", () => {
+    render(TitleBar, { props: { compactBrand: true } });
+
+    expect(screen.queryByText("LitheMark")).not.toBeInTheDocument();
+    expect(document.querySelector(".title-bar-brand img.app-icon")).toBeInTheDocument();
+    expect(dragZone()).toBeInTheDocument();
+  });
+
+  it("invokes onHome without starting a window drag when the brand button is clicked", async () => {
+    const onHome = vi.fn();
+    render(TitleBar, { props: { compactBrand: true, inHome: true, onHome } });
+
+    const homeButton = screen.getByRole("button", { name: "Back to home" });
+    expect(homeButton).toHaveAttribute("aria-current", "page");
+    await fireEvent.mouseDown(homeButton, { button: 0, detail: 1 });
+    await fireEvent.click(homeButton);
+
+    expect(onHome).toHaveBeenCalledOnce();
+    expect(nativeWindow.startDragging).not.toHaveBeenCalled();
+  });
 });

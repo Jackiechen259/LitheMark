@@ -24,7 +24,8 @@ body {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
@@ -33,7 +34,7 @@ input {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 :focus-visible {
@@ -43,12 +44,12 @@ input {
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--text-faint) 55%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--border-strong) 85%, transparent) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -64,9 +65,9 @@ button:disabled {
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
-  background-color: color-mix(in srgb, var(--text-faint) 55%, transparent);
+  background-color: color-mix(in srgb, var(--border-strong) 85%, transparent);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--text-faint) 85%, transparent);
+  background-color: color-mix(in srgb, var(--text-faint) 88%, transparent);
 }

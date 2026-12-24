@@ -178,4 +178,27 @@ describe("AppState", () => {
     expect(state.activateByPath("C:\\docs\\missing.md")).toBe(false);
     expect(state.activeDocumentId).toBe("one");
   });
+
+  it("opens home while preserving tabs and restores the previous view from settings", () => {
+    const state = new AppState();
+    state.open(result("one", "one.md"));
+    state.openHome();
+
+    expect(state.view).toBe("home");
+    expect(state.tabs).toHaveLength(1);
+    expect(state.activeDocumentId).toBe("one");
+
+    state.openSettings();
+    expect(state.view).toBe("settings");
+    state.closeSettings();
+    expect(state.view).toBe("home");
+
+    state.activate("one");
+    expect(state.view).toBe("documents");
+
+    state.openHome();
+    expect(state.view).toBe("home");
+    state.cycle(1);
+    expect(state.view).toBe("documents");
+  });
 });

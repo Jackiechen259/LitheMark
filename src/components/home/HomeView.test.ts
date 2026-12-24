@@ -123,4 +123,23 @@ describe("HomeView", () => {
     expect(screen.getByText(/No recent files yet/i)).toBeVisible();
     expect(screen.queryByText(/No matching files/i)).not.toBeInTheDocument();
   });
+
+  it("opens the first matching recent file when Enter is pressed in the filter", async () => {
+    const onOpenRecent = vi.fn();
+    render(HomeView, {
+      props: {
+        recentFiles: [
+          { name: "alpha.md", path: "C:\\docs\\alpha.md", lastOpenedMs: 1 },
+          { name: "beta.md", path: "C:\\docs\\beta.md", lastOpenedMs: 2 },
+        ],
+        onOpenRecent,
+      },
+    });
+    const search = screen.getByRole("searchbox", { name: "Search recent files" });
+
+    await fireEvent.input(search, { target: { value: "beta" } });
+    await fireEvent.keyDown(search, { key: "Enter" });
+
+    expect(onOpenRecent).toHaveBeenCalledWith("C:\\docs\\beta.md");
+  });
 });

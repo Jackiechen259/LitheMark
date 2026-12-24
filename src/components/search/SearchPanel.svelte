@@ -38,6 +38,8 @@
     onClose: () => void;
   } = $props();
 
+  let resultsExpanded = $state(true);
+
   function focusSearch(node: HTMLInputElement) {
     void tick().then(() => {
       node.focus();
@@ -45,11 +47,19 @@
     });
   }
 
-  function handleKeydown(event: KeyboardEvent) {
+  function handleWindowKeydown(event: KeyboardEvent) {
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();
-    } else if (event.key === "Enter") {
+    } else if (event.key === "F3") {
+      event.preventDefault();
+      if (event.shiftKey) onPrevious();
+      else onNext();
+    }
+  }
+
+  function handleInputKeydown(event: KeyboardEvent) {
+    if (event.key === "Enter") {
       event.preventDefault();
       if (event.shiftKey) onPrevious();
       else onNext();
@@ -57,22 +67,36 @@
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleWindowKeydown} />
 
 <section class="search-panel" aria-label={t("search.aria")}>
   <div class="search-controls">
-    <input
-      use:focusSearch
-      type="search"
-      aria-label={t("search.inputAria")}
-      placeholder={indexing ? t("search.indexingPlaceholder") : t("search.placeholder")}
-      value={query}
-      disabled={indexing}
-      oninput={(event) => onQuery(event.currentTarget.value)}
-    />
+    <div class="search-input-wrap">
+      <svg
+        class="search-input-icon"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        aria-hidden="true"
+      >
+        <circle cx="7" cy="7" r="4.1" stroke-width="1.4" />
+        <path d="m10.2 10.2 3.1 3.1" stroke-width="1.4" stroke-linecap="round" />
+      </svg>
+      <input
+        use:focusSearch
+        type="search"
+        aria-label={t("search.inputAria")}
+        placeholder={indexing ? t("search.indexingPlaceholder") : t("search.placeholder")}
+        value={query}
+        disabled={indexing}
+        oninput={(event) => onQuery(event.currentTarget.value)}
+        onkeydown={handleInputKeydown}
+      />
+    </div>
     <button
       type="button"
       class:active={caseSensitive}
+      class="search-chip"
       aria-label={t("search.matchCase")}
       aria-pressed={caseSensitive}
       title={t("search.matchCase")}
@@ -81,23 +105,33 @@
     <button
       type="button"
       class:active={wholeWord}
+      class="search-chip"
       aria-label={t("search.wholeWord")}
       aria-pressed={wholeWord}
       title={t("search.wholeWord")}
       onclick={onToggleWholeWord}>W</button
     >
-    <span class="search-count" aria-live="polite">
+    <span
+      class="search-count"
+      class:empty={Boolean(query && !busy && !indexing && matches.length === 0)}
+      aria-live="polite"
+    >
       {#if indexing}
         {t("search.indexing")}
       {:else if busy}
         {t("search.searching")}
       {:else if query}
-        {matches.length ? activeIndex + 1 : 0}/{matches.length}{truncated ? "+" : ""}
+        {#if matches.length}
+          {activeIndex + 1}/{matches.length}{truncated ? "+" : ""}
+        {:else}
+          {t("search.noResults")}
+        {/if}
       {/if}
     </span>
     <button
       type="button"
       aria-label={t("search.previous")}
+      title={`${t("search.previous")} (Shift+Enter)`}
       disabled={!matches.length}
       onclick={onPrevious}
     >
@@ -105,19 +139,44 @@
         <path d="m4 10 4-4 4 4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </button>
-    <button type="button" aria-label={t("search.next")} disabled={!matches.length} onclick={onNext}>
+    <button
+      type="button"
+      aria-label={t("search.next")}
+      title={`${t("search.next")} (Enter)`}
+      disabled={!matches.length}
+      onclick={onNext}
+    >
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
         <path d="m4 6 4 4 4-4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </button>
-    <button type="button" aria-label={t("search.close")} onclick={onClose}>
+    {#if query && matches.length}
+      <button
+        type="button"
+        class:active={resultsExpanded}
+        aria-label={t("search.toggleResults")}
+        aria-expanded={resultsExpanded}
+        title={t("search.toggleResults")}
+        onclick={() => (resultsExpanded = !resultsExpanded)}
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M3 4.5h10M3 8h10M3 11.5h6.5" stroke-width="1.4" stroke-linecap="round" />
+        </svg>
+      </button>
+    {/if}
+    <button
+      type="button"
+      aria-label={t("search.close")}
+      title={`${t("search.close")} (Esc)`}
+      onclick={onClose}
+    >
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
         <path d="m4 4 8 8m0-8-8 8" stroke-width="1.6" stroke-linecap="round" />
       </svg>
     </button>
   </div>
 
-  {#if query && matches.length}
+  {#if query && matches.length && resultsExpanded}
     <ol class="search-results" aria-label={t("search.ariaResults")}>
       {#each matches.slice(0, 100) as match, index (`${match.blockId}:${match.lineNumber}:${index}`)}
         <li>

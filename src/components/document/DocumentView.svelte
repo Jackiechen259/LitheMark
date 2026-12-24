@@ -13,15 +13,45 @@
     onScroll,
     onExternalError,
     onInternalLink,
+    onProgress,
+    onActiveHeading,
+    onCopyCode,
   }: {
     tab: DocumentTab;
     jump: HeadingJump | null;
     onScroll: (scrollTop: number) => void;
     onExternalError: (message: string) => void;
     onInternalLink: (blockId: number, slug: string) => void;
+    onProgress?: (progress: number) => void;
+    onActiveHeading?: (blockId: number | null) => void;
+    onCopyCode?: () => void;
   } = $props();
 
+  let scrollElement = $state<HTMLElement | null>(null);
   let scrollFrame: number | null = null;
+
+  function reportScrollMetrics(el: HTMLElement) {
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    const progress = maxScroll > 0 ? Math.min(1, Math.max(0, el.scrollTop / maxScroll)) : 0;
+    onProgress?.(progress);
+
+    if (!tab.headings.length) {
+      onActiveHeading?.(null);
+      return;
+    }
+    const containerTop = el.getBoundingClientRect().top;
+    let activeBlockId: number | null = tab.headings[0].blockId;
+    for (const heading of tab.headings) {
+      const headingEl = globalThis.document.getElementById(heading.slug);
+      if (!headingEl || !el.contains(headingEl)) continue;
+      if (headingEl.getBoundingClientRect().top - containerTop <= 56) {
+        activeBlockId = heading.blockId;
+      } else {
+        break;
+      }
+    }
+    onActiveHeading?.(activeBlockId);
+  }
 
   async function handleContentClick(event: MouseEvent) {
     const target = event.target;
@@ -68,12 +98,24 @@
 
     scrollFrame = requestAnimationFrame(() => {
       onScroll(element.scrollTop);
+      reportScrollMetrics(element);
       scrollFrame = null;
     });
   }
 
   onDestroy(() => {
     if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
+  });
+
+  $effect(() => {
+    if (tab.metadata.mode !== "full") return;
+    tab.documentId;
+    tab.metadata.revision;
+    const el = scrollElement;
+    if (!el) return;
+    void tick().then(() => {
+      if (scrollElement === el) reportScrollMetrics(el);
+    });
   });
 
   $effect(() => {
@@ -95,15 +137,25 @@
     role="tabpanel"
     aria-labelledby={`tab-${tab.documentId}`}
     tabindex="0"
+    bind:this={scrollElement}
     use:restoreScroll
     onscroll={handleScroll}
   >
     <article class="markdown-document" aria-label={tab.metadata.name} use:interceptLinks>
       {#each tab.blocks as block (block.id)}
-        <MarkdownBlock {block} documentId={tab.documentId} />
+        <MarkdownBlock {block} documentId={tab.documentId} {onCopyCode} />
       {/each}
     </article>
   </div>
 {:else}
-  <VirtualDocument {tab} {jump} {onScroll} {onExternalError} {onInternalLink} />
+  <VirtualDocument
+    {tab}
+    {jump}
+    {onScroll}
+    {onExternalError}
+    {onInternalLink}
+    {onProgress}
+    {onActiveHeading}
+    {onCopyCode}
+  />
 {/if}

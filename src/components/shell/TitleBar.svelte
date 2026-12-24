@@ -1,8 +1,24 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { getCurrentWindow, type Window as TauriWindow } from "@tauri-apps/api/window";
   import AppIcon from "../common/AppIcon.svelte";
   import { t } from "../../features/i18n/i18n.svelte";
+
+  let {
+    compactBrand = false,
+    subtitle,
+    inHome = false,
+    onHome,
+    tabs,
+    actions,
+  }: {
+    compactBrand?: boolean;
+    subtitle?: string;
+    inHome?: boolean;
+    onHome?: () => void;
+    tabs?: Snippet;
+    actions?: Snippet;
+  } = $props();
 
   // Browser / test hosts have no Tauri native window. Resolve it lazily so the chrome
   // still renders there, and guard every native interaction so a missing window (or a
@@ -47,6 +63,7 @@
 
   function onDragZoneMouseDown(event: MouseEvent): void {
     if (event.button !== 0 || !appWindow) return;
+    if (event.target instanceof Element && event.target.closest("button")) return;
 
     if (event.detail === 2) {
       void toggleMaximize();
@@ -100,11 +117,41 @@
 </script>
 
 <div class="title-bar">
-  <div class="title-bar-brand">
-    <AppIcon size={18} />
-    <span class="title-bar-title">{t("app.name")}</span>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="title-bar-brand" class:compact={compactBrand} onmousedown={onDragZoneMouseDown}>
+    {#if onHome}
+      <button
+        type="button"
+        class="title-bar-home"
+        class:active={inHome}
+        aria-label={t("titlebar.home")}
+        title={t("titlebar.home")}
+        aria-current={inHome ? "page" : undefined}
+        onclick={onHome}
+      >
+        <AppIcon size={18} />
+        {#if !compactBrand}
+          <span class="title-bar-title">{t("app.name")}</span>
+        {/if}
+      </button>
+    {:else}
+      <AppIcon size={18} />
+      {#if !compactBrand}
+        <span class="title-bar-title">{t("app.name")}</span>
+      {/if}
+    {/if}
+    {#if subtitle}
+      <span class="title-bar-sep" aria-hidden="true">/</span>
+      <span class="title-bar-subtitle">{subtitle}</span>
+    {/if}
   </div>
+  {#if tabs}
+    <div class="title-bar-tabs">{@render tabs()}</div>
+  {/if}
   <div class="title-bar-drag-zone" aria-hidden="true" onmousedown={onDragZoneMouseDown}></div>
+  {#if actions}
+    <div class="title-bar-actions">{@render actions()}</div>
+  {/if}
   <div class="title-bar-controls">
     <button
       type="button"

@@ -28,4 +28,31 @@ describe("OutlinePanel", () => {
     render(OutlinePanel, { props: { headings: [], onSelect: vi.fn() } });
     expect(screen.getByText("No headings in this document.")).toBeVisible();
   });
+
+  it("marks the active heading and filters large heading lists", async () => {
+    const headings = Array.from({ length: 8 }, (_, index) => ({
+      blockId: index * 10,
+      level: index === 0 ? 1 : 2,
+      text: index === 5 ? "Architecture overview" : `Section ${index + 1}`,
+      slug: `section-${index + 1}`,
+    }));
+
+    render(OutlinePanel, {
+      props: { headings, activeBlockId: 50, onSelect: vi.fn() },
+    });
+
+    expect(screen.getByRole("button", { name: "Architecture overview" })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
+
+    const filter = screen.getByRole("searchbox", { name: "Filter outline headings" });
+    await fireEvent.input(filter, { target: { value: "arch" } });
+
+    expect(screen.getByRole("button", { name: "Architecture overview" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Section 1" })).not.toBeInTheDocument();
+
+    await fireEvent.input(filter, { target: { value: "zzzz" } });
+    expect(screen.getByText("No matching headings.")).toBeVisible();
+  });
 });

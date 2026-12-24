@@ -6,6 +6,11 @@ export interface ShortcutActions {
   find: () => void;
   save: () => void;
   openSettings: () => void;
+  toggleOutline?: () => void;
+  toggleEditing?: () => void;
+  zoomIn?: () => void;
+  zoomOut?: () => void;
+  zoomReset?: () => void;
 }
 
 export function handleShortcut(event: KeyboardEvent, actions: ShortcutActions) {
@@ -29,6 +34,29 @@ export function handleShortcut(event: KeyboardEvent, actions: ShortcutActions) {
   } else if (key === ",") {
     event.preventDefault();
     actions.openSettings();
+  } else if (event.key === "\\") {
+    event.preventDefault();
+    actions.toggleOutline?.();
+  } else if (key === "e") {
+    const target = event.target instanceof Element ? event.target : null;
+    const inPlainInput = Boolean(
+      target &&
+      (target.closest("input, textarea") ||
+        (target.closest('[contenteditable="true"]') && !target.closest(".cm-editor"))),
+    );
+    if (!inPlainInput) {
+      event.preventDefault();
+      actions.toggleEditing?.();
+    }
+  } else if (event.key === "=" || event.key === "+") {
+    event.preventDefault();
+    actions.zoomIn?.();
+  } else if (event.key === "-") {
+    event.preventDefault();
+    actions.zoomOut?.();
+  } else if (event.key === "0") {
+    event.preventDefault();
+    actions.zoomReset?.();
   } else if (event.key === "Tab") {
     event.preventDefault();
     if (event.shiftKey) actions.previousTab();

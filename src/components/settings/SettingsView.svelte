@@ -11,6 +11,7 @@
     ThemePreference,
   } from "../../features/documents/document-types";
   import type { LocalePreference } from "../../features/i18n/i18n.svelte";
+  import { PREFERENCE_DEFAULTS } from "../../features/settings/settings-service";
   import type { UpdateController } from "../../features/updates/update-state.svelte";
   import { formatRelativeTime } from "../../lib/format";
   import SettingsNav from "./SettingsNav.svelte";
@@ -21,11 +22,13 @@
     onChange,
     updates,
     focusSection,
+    onCopyConfigPath,
   }: {
     preferences: AppPreferences;
     onChange: <K extends keyof AppPreferences>(key: K, value: AppPreferences[K]) => void;
     updates: UpdateController;
     focusSection?: string;
+    onCopyConfigPath?: (path: string) => void;
   } = $props();
 
   let activeSection = $state("appearance");
@@ -34,6 +37,12 @@
   let scrollContainer = $state<HTMLElement | null>(null);
 
   const locale = $derived(activeLocale());
+
+  const typographyModified = $derived(
+    preferences.contentFontSize !== PREFERENCE_DEFAULTS.contentFontSize ||
+      preferences.contentWidth !== PREFERENCE_DEFAULTS.contentWidth ||
+      preferences.contentFont !== PREFERENCE_DEFAULTS.contentFont,
+  );
 
   // WebView2 reports a Windows user agent ("Windows NT 10.0 ..."); the section
   // is meaningless on other platforms and stays hidden there.
@@ -93,6 +102,16 @@
         : t("settings.updates.checkNow"),
   );
 
+  function rangePercent(value: number, min: number, max: number): string {
+    return `${Math.round(((value - min) / (max - min)) * 100)}%`;
+  }
+
+  function resetTypography() {
+    onChange("contentFontSize", PREFERENCE_DEFAULTS.contentFontSize);
+    onChange("contentWidth", PREFERENCE_DEFAULTS.contentWidth);
+    onChange("contentFont", PREFERENCE_DEFAULTS.contentFont);
+  }
+
   onMount(() => {
     void getVersion()
       .then((value) => (version = value))
@@ -105,11 +124,11 @@
         // The browser test host has no Tauri path API.
       });
 
-    // Jump to the section the entry point asked for (e.g. About from the status bar version).
     if (focusSection) {
+      activeSection = focusSection;
       scrollContainer
         ?.querySelector(`#settings-section-${focusSection}`)
-        ?.scrollIntoView({ block: "start" });
+        ?.scrollIntoView?.({ block: "start" });
     }
 
     const container = scrollContainer;
@@ -134,9 +153,10 @@
   });
 
   function scrollToSection(id: string) {
+    activeSection = id;
     scrollContainer
       ?.querySelector(`#settings-section-${id}`)
-      ?.scrollIntoView({ block: "start", behavior: "smooth" });
+      ?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }
 
   function removeRecentFile(path: string) {
@@ -155,7 +175,14 @@
   <SettingsNav {sections} activeId={activeSection} onSelect={scrollToSection} />
   <div class="settings-content" bind:this={scrollContainer}>
     <section id="settings-section-appearance" class="settings-section">
-      <h2>{t("settings.appearance.title")}</h2>
+      <div class="settings-section-header">
+        <h2>{t("settings.appearance.title")}</h2>
+        {#if typographyModified}
+          <button type="button" class="settings-link-button" onclick={resetTypography}>
+            {t("settings.appearance.resetTypography")}
+          </button>
+        {/if}
+      </div>
       <div class="settings-card">
         <SettingsRow label={t("settings.appearance.theme")}>
           <div class="segmented" role="group" aria-label={t("settings.appearance.theme")}>
@@ -194,6 +221,7 @@
               min="0.85"
               max="1.4"
               step="0.01"
+              style={`--range-progress: ${rangePercent(preferences.contentFontSize, 0.85, 1.4)}`}
               value={preferences.contentFontSize}
               aria-label={t("settings.appearance.contentFontSize")}
               oninput={(event) => onChange("contentFontSize", event.currentTarget.valueAsNumber)}
@@ -208,6 +236,7 @@
               min="36"
               max="72"
               step="1"
+              style={`--range-progress: ${rangePercent(preferences.contentWidth, 36, 72)}`}
               value={preferences.contentWidth}
               aria-label={t("settings.appearance.contentWidth")}
               oninput={(event) => onChange("contentWidth", event.currentTarget.valueAsNumber)}
@@ -231,6 +260,23 @@
           </div>
         </SettingsRow>
       </div>
+
+      <div class="settings-specimen" aria-label={t("settings.appearance.previewLabel")}>
+        <div class="settings-specimen-meta">
+          <span>{t("settings.appearance.previewLabel")}</span>
+          <span>{preferences.contentFontSize.toFixed(2)} rem · {preferences.contentWidth} rem</span>
+        </div>
+        <div class="settings-specimen-body">
+          <h3>{t("settings.appearance.previewHeading")}</h3>
+          <p>{t("settings.appearance.previewBody")}</p>
+        </div>
+        <div class="settings-specimen-ruler" aria-hidden="true">
+          <div
+            class="settings-specimen-ruler-fill"
+            style={`width: ${rangePercent(preferences.contentWidth, 24, 72)}`}
+          ></div>
+        </div>
+      </div>
     </section>
 
     <section id="settings-section-behavior" class="settings-section">
@@ -252,6 +298,7 @@
               min="20"
               max="80"
               step="1"
+              style={`--range-progress: ${rangePercent(preferences.editorSplitPercent, 20, 80)}`}
               value={preferences.editorSplitPercent}
               aria-label={t("settings.behavior.editorSplitPercent")}
               oninput={(event) => onChange("editorSplitPercent", event.currentTarget.valueAsNumber)}
@@ -366,7 +413,18 @@
           <span class="settings-value">{t("settings.about.licenseValue")}</span>
         </SettingsRow>
         <SettingsRow label={t("settings.about.configPath")}>
-          <span class="settings-value settings-value-mono" title={configPath}>{configPath}</span>
+          <div class="settings-path-row">
+            <span class="settings-value settings-value-mono" title={configPath}>{configPath}</span>
+            {#if onCopyConfigPath && configPath !== "-"}
+              <button
+                type="button"
+                class="settings-link-button"
+                onclick={() => onCopyConfigPath(configPath)}
+              >
+                {t("settings.about.copyPath")}
+              </button>
+            {/if}
+          </div>
         </SettingsRow>
       </div>
     </section>

@@ -41,11 +41,20 @@
     }
   });
 
+  function handleSearchKeydown(event: KeyboardEvent) {
+    if (event.key === "Enter" && filteredRecentFiles.length > 0 && onOpenRecent) {
+      event.preventDefault();
+      void onOpenRecent(filteredRecentFiles[0].path);
+    }
+  }
+
   const shortcuts = $derived([
     { label: t("home.shortcuts.open"), keys: "Ctrl+O" },
     { label: t("home.shortcuts.close"), keys: "Ctrl+W" },
     { label: t("home.shortcuts.find"), keys: "Ctrl+F" },
     { label: t("home.shortcuts.save"), keys: "Ctrl+S" },
+    { label: t("home.shortcuts.edit"), keys: "Ctrl+E" },
+    { label: t("home.shortcuts.outline"), keys: "Ctrl+\\" },
     { label: t("home.shortcuts.nextTab"), keys: "Ctrl+Tab" },
   ]);
 </script>
@@ -54,15 +63,24 @@
   <div class="home-grid">
     <div class="home-brand">
       <div class="home-brand-mark" aria-hidden="true">
-        <AppIcon size={56} />
+        <AppIcon size={52} />
       </div>
       <h1 id="home-title">{t("app.name")}</h1>
       <p class="home-tagline">{t("home.description")}</p>
       {#if onOpen}
-        <button type="button" class="primary-button home-primary" onclick={onOpen}>
-          {t("home.chooseFiles")}
-        </button>
-        <span class="home-hint">{t("home.openHint")}</span>
+        <div class="home-cta-row">
+          <button type="button" class="primary-button home-primary" onclick={onOpen}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+              <path
+                d="M1.8 4a1.2 1.2 0 0 1 1.2-1.2h3l1.4 1.6h5.6A1.2 1.2 0 0 1 14.2 5.6v6.4a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2z"
+                stroke-width="1.4"
+                stroke-linejoin="round"
+              />
+            </svg>
+            {t("home.chooseFiles")}
+          </button>
+          <kbd class="home-hint">{t("home.openHint")}</kbd>
+        </div>
       {/if}
 
       <div class="home-shortcuts">
@@ -93,13 +111,20 @@
         {/if}
       </div>
       {#if recentFiles.length}
-        <input
-          class="home-recent-search"
-          type="search"
-          bind:value={recentQuery}
-          placeholder={t("home.recent.searchPlaceholder")}
-          aria-label={t("home.recent.search")}
-        />
+        <div class="home-recent-search-wrap">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.1" stroke-width="1.4" />
+            <path d="m10.2 10.2 3 3" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+          <input
+            class="home-recent-search"
+            type="search"
+            bind:value={recentQuery}
+            placeholder={t("home.recent.searchPlaceholder")}
+            aria-label={t("home.recent.search")}
+            onkeydown={handleSearchKeydown}
+          />
+        </div>
       {/if}
       {#if filteredRecentFiles.length}
         <ul class="home-recent-list" class:filtering={Boolean(normalizedQuery)}>

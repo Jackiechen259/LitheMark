@@ -4,14 +4,28 @@
   import TitleBar from "./TitleBar.svelte";
 
   let {
-    header,
+    compactBrand = false,
+    titleSubtitle,
+    inHome = false,
+    onHome,
+    tabs,
+    actions,
+    notice,
     children,
     status,
+    statusExtra,
     statusActions,
   }: {
-    header: Snippet;
+    compactBrand?: boolean;
+    titleSubtitle?: string;
+    inHome?: boolean;
+    onHome?: () => void;
+    tabs?: Snippet;
+    actions?: Snippet;
+    notice?: Snippet;
     children: Snippet;
     status: string;
+    statusExtra?: Snippet;
     statusActions?: Snippet;
   } = $props();
 </script>
@@ -19,8 +33,10 @@
 <div class="app-shell">
   <a class="skip-link" href="#app-main">{t("shell.skipToDocument")}</a>
   <header class="app-header">
-    <TitleBar />
-    {@render header()}
+    <TitleBar {compactBrand} subtitle={titleSubtitle} {inHome} {onHome} {tabs} {actions} />
+    {#if notice}
+      {@render notice()}
+    {/if}
   </header>
 
   <main class="app-main" id="app-main" tabindex="-1">
@@ -29,6 +45,9 @@
 
   <footer class="app-status">
     <span role="status" aria-live="polite">{status}</span>
+    {#if statusExtra}
+      {@render statusExtra()}
+    {/if}
     {#if statusActions}
       <div class="app-status-actions">{@render statusActions()}</div>
     {/if}

@@ -14,10 +14,26 @@
     onClose: (documentId: string) => void;
   } = $props();
 
+  const focusableId = $derived(
+    tabs.some((tab) => tab.documentId === activeDocumentId)
+      ? activeDocumentId
+      : (tabs[0]?.documentId ?? null),
+  );
+
   function handleAuxClick(event: MouseEvent, documentId: string) {
     if (event.button === 1) {
       event.preventDefault();
       onClose(documentId);
+    }
+  }
+
+  function handleWheel(event: WheelEvent) {
+    const bar = event.currentTarget;
+    if (!(bar instanceof HTMLElement)) return;
+    if (bar.scrollWidth <= bar.clientWidth) return;
+    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      bar.scrollLeft += event.deltaY;
+      event.preventDefault();
     }
   }
 
@@ -41,7 +57,7 @@
   }
 </script>
 
-<div class="tab-bar" role="tablist" aria-label={t("tabs.aria")}>
+<div class="tab-bar" role="tablist" aria-label={t("tabs.aria")} onwheel={handleWheel}>
   {#each tabs as tab (tab.documentId)}
     <div
       class:active={tab.documentId === activeDocumentId}
@@ -54,7 +70,7 @@
         role="tab"
         aria-selected={tab.documentId === activeDocumentId}
         aria-controls={`panel-${tab.documentId}`}
-        tabindex={tab.documentId === activeDocumentId ? 0 : -1}
+        tabindex={tab.documentId === focusableId ? 0 : -1}
         title={tab.metadata.displayPath}
         onclick={() => onActivate(tab.documentId)}
         onkeydown={(event) => handleTabKey(event, tabs.indexOf(tab))}
@@ -62,6 +78,20 @@
       >
         {#if tab.dirty}
           <span class="tab-dirty-dot" aria-hidden="true"></span>
+        {:else if tab.editing}
+          <svg
+            class="tab-editing-mark"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              d="m9.7 3.1 3.2 3.2-7.5 7.5-3.6.4.4-3.6z"
+              stroke-width="1.4"
+              stroke-linejoin="round"
+            />
+          </svg>
         {/if}
         <span class="tab-label">{tab.metadata.name}</span>
       </button>

@@ -6,15 +6,17 @@
 
   let {
     headings,
+    activeBlockId = null,
     onSelect,
   }: {
     headings: Heading[];
+    activeBlockId?: number | null;
     onSelect: (heading: Heading) => void;
   } = $props();
 
   let scrollElement = $state<HTMLElement | null>(null);
   // Keep in step with --outline-row-pitch in app.css so both outline paths share a rhythm.
-  const rowPitch = 34;
+  const rowPitch = 30;
   const virtualizer = createVirtualizer<HTMLElement, HTMLElement>({
     count: 0,
     getScrollElement: () => scrollElement,
@@ -42,6 +44,8 @@
       {@const heading = headings[item.index]}
       <button
         type="button"
+        class:active={heading.blockId === activeBlockId}
+        aria-current={heading.blockId === activeBlockId ? "location" : undefined}
         title={heading.text}
         data-index={item.index}
         data-level={heading.level}

@@ -8,6 +8,7 @@
   import ContextMenu from "../components/common/ContextMenu.svelte";
   import DropOverlay from "../components/common/DropOverlay.svelte";
   import ErrorNotice from "../components/common/ErrorNotice.svelte";
+  import Toast from "../components/common/Toast.svelte";
   import UnsavedChangesDialog from "../components/common/UnsavedChangesDialog.svelte";
   import UpdateNotice from "../components/common/UpdateNotice.svelte";
   import DocumentChangedNotice from "../components/document/DocumentChangedNotice.svelte";
@@ -103,9 +104,14 @@
   let editorWorkspace = $state<EditorWorkspace | null>(null);
   let allowWindowClose = false;
   let contextMenu = $state<{ x: number; y: number; entries: ContextMenuEntry[] } | null>(null);
+  let toast = $state<{ message: string; tone: "info" | "success" } | null>(null);
+  let toastTimer: number | undefined;
+  let readingProgress = $state(0);
+  let activeHeadingBlockId = $state<number | null>(null);
+  let outlineWidth = $state(248);
 
   type UnsavedPrompt = {
-    scope: "tab" | "app";
+    scope: "tab" | "app" | "edit";
     names: string[];
   };
 
@@ -132,9 +138,18 @@
   let dragHasMarkdown = true;
 
   const activeTab = $derived(appState.activeTab);
+  const showingDocument = $derived(Boolean(activeTab) && appState.view === "documents");
+  const inHome = $derived(
+    appState.view === "home" ||
+      (appState.view === "documents" && !activeTab && openingCount === 0 && !errorMessage),
+  );
+  const readingPercent = $derived(Math.round(readingProgress * 100));
+  const fontZoomPercent = $derived(
+    Math.round((preferences.contentFontSize / PREFERENCE_DEFAULTS.contentFontSize) * 100),
+  );
   const statusText = $derived(
-    activeTab
-      ? `${activeTab.dirty ? `${t("status.unsaved")} · ` : ""}${activeTab.editing ? `${t("status.editing")} · ` : ""}${activeTab.metadata.encoding} · ${formatBytes(activeTab.metadata.byteSize)} · ${activeTab.metadata.lineCount.toLocaleString(activeLocale())} ${t("status.lines")} · ${t("status.revision")} ${activeTab.metadata.revision}`
+    showingDocument && activeTab
+      ? `${activeTab.dirty ? `${t("status.unsaved")} · ` : ""}${activeTab.editing ? t("status.editing") : t("status.reading")} · ${activeTab.metadata.encoding} · ${formatBytes(activeTab.metadata.byteSize)} · ${activeTab.metadata.lineCount.toLocaleString(activeLocale())} ${t("status.lines")}${!activeTab.editing && readingProgress > 0 ? ` · ${t("status.progress", { percent: readingPercent })}` : ""}`
       : openingCount > 0
         ? t("app.openingDocument")
         : t("app.ready"),
@@ -159,9 +174,10 @@
     );
     // The indexing pill is a CSS ::after, so its label rides in as a quoted string variable.
     root.style.setProperty("--indexing-label", `"${t("document.indexing")}"`);
-    document.title = activeTab
-      ? `${activeTab.dirty ? "* " : ""}${activeTab.metadata.name} — ${t("app.name")}`
-      : t("app.name");
+    document.title =
+      showingDocument && activeTab
+        ? `${activeTab.dirty ? "* " : ""}${activeTab.metadata.name} — ${t("app.name")}`
+        : t("app.name");
   });
 
   // Keep the open tab paths persisted so a relaunch can restore them when enabled.
@@ -170,6 +186,13 @@
     void savePreference("lastOpenPaths", paths).catch(() => {
       // A failed write does not disrupt the session.
     });
+  });
+
+  // Reset per-tab reading indicators whenever the active tab changes.
+  $effect(() => {
+    activeTab?.documentId;
+    readingProgress = 0;
+    activeHeadingBlockId = null;
   });
 
   onMount(() => {
@@ -181,23 +204,38 @@
       handleShortcut(event, {
         open: () => void chooseDocuments(),
         closeActive: () => {
-          if (appState.activeDocumentId) void closeTab(appState.activeDocumentId);
+          if (showingDocument && appState.activeDocumentId)
+            void closeTab(appState.activeDocumentId);
         },
         nextTab: () => appState.cycle(1),
         previousTab: () => appState.cycle(-1),
-        find: () => {
-          if (appState.activeTab) searchOpen = true;
-        },
+        find: openFind,
         save: () => {
-          if (appState.activeTab?.editing) void saveActiveEdit();
+          if (showingDocument && appState.activeTab?.editing) void saveActiveEdit();
         },
         openSettings: () => {
           settingsFocus = undefined;
           appState.openSettings();
         },
+        toggleOutline: () => {
+          if (showingDocument) appState.toggleSidebar();
+        },
+        toggleEditing: () => {
+          if (showingDocument) void toggleEditing();
+        },
+        zoomIn: () => adjustFontSize(0.06),
+        zoomOut: () => adjustFontSize(-0.06),
+        zoomReset: resetFontSize,
       });
     };
     window.addEventListener("keydown", listener);
+    const mediaQuery = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
+    const handleSystemTheme = () => {
+      if (themePreference === "system") {
+        theme = resolveTheme("system");
+      }
+    };
+    mediaQuery?.addEventListener?.("change", handleSystemTheme);
     // LitheMark always draws its own menu, so the webview's never gets to appear.
     const contextMenuListener = (event: MouseEvent) => {
       event.preventDefault();
@@ -335,6 +373,8 @@
       stopCloseListener?.();
       stopExternalListener?.();
       stopDragListener?.();
+      mediaQuery?.removeEventListener?.("change", handleSystemTheme);
+      window.clearTimeout(toastTimer);
       window.clearInterval(changePoll);
       window.removeEventListener("keydown", listener);
       window.removeEventListener("contextmenu", contextMenuListener);
@@ -509,16 +549,78 @@
     resolve?.(decision);
   }
 
+  function showToast(message: string, tone: "info" | "success" = "info") {
+    toast = { message, tone };
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toast = null;
+    }, 2200);
+  }
+
+  function goHome() {
+    searchOpen = false;
+    appState.openHome();
+  }
+
+  function openFind() {
+    if (!showingDocument || !activeTab) return;
+    if (activeTab.editing) editorWorkspace?.find();
+    else searchOpen = true;
+  }
+
+  function adjustFontSize(delta: number) {
+    const next = Math.min(
+      1.4,
+      Math.max(0.85, Math.round((preferences.contentFontSize + delta) * 100) / 100),
+    );
+    if (next === preferences.contentFontSize) return;
+    handlePreferenceChange("contentFontSize", next);
+    const percent = Math.round((next / PREFERENCE_DEFAULTS.contentFontSize) * 100);
+    showToast(t("toast.fontSize", { percent }), "info");
+  }
+
+  function resetFontSize() {
+    if (preferences.contentFontSize === PREFERENCE_DEFAULTS.contentFontSize) return;
+    handlePreferenceChange("contentFontSize", PREFERENCE_DEFAULTS.contentFontSize);
+    showToast(t("toast.fontSize", { percent: 100 }), "info");
+  }
+
+  function beginOutlineResize(event: PointerEvent) {
+    const handle = event.currentTarget as HTMLElement;
+    const container = handle.parentElement;
+    if (!container) return;
+    handle.setPointerCapture?.(event.pointerId);
+    const move = (next: PointerEvent) => {
+      const bounds = container.getBoundingClientRect();
+      outlineWidth = Math.max(180, Math.min(380, Math.round(next.clientX - bounds.left)));
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+  }
+
   async function toggleEditing() {
     const tab = activeTab;
     if (!tab) return;
     if (tab.editing) {
       if (tab.dirty) {
-        const saveFirst = window.confirm(t("confirm.saveChanges", { name: tab.metadata.name }));
-        if (saveFirst) {
-          if (!(await saveTab(tab))) return;
-        } else if (!window.confirm(t("confirm.discardDraft"))) {
-          return;
+        if (closeDecisionInFlight) return;
+        closeDecisionInFlight = true;
+        try {
+          const decision = await requestUnsavedDecision({
+            scope: "edit",
+            names: [tab.metadata.name],
+          });
+          if (decision === "cancel") return;
+          if (decision === "save") {
+            const saved = await saveTab(tab);
+            if (!saved) return;
+          }
+        } finally {
+          closeDecisionInFlight = false;
         }
       }
       try {
@@ -534,6 +636,7 @@
       return;
     }
 
+    searchOpen = false;
     tab.editing = true;
     tab.editStatus = "loading";
     errorMessage = "";
@@ -616,6 +719,7 @@
         editorWorkspace?.setDraftRevision(result.edit.draftRevision);
       }
       errorMessage = "";
+      showToast(t("toast.saved"), "success");
       return true;
     } catch (error) {
       const normalized = normalizeAppError(error);
@@ -797,6 +901,7 @@
 
   function jumpToHeading(heading: Heading) {
     if (!activeTab) return;
+    activeHeadingBlockId = heading.blockId;
     jump = {
       documentId: activeTab.documentId,
       blockId: heading.blockId,
@@ -811,7 +916,7 @@
 
     const selectionText = globalThis.getSelection?.()?.toString() ?? "";
     const target = classifyContextTarget(event.target, selectionText);
-    const entries = buildContextMenu(target, contextMenuActions(), t);
+    const entries = buildContextMenu(target, contextMenuActions(target.linkHref), t);
     if (!entries.length) return;
     contextMenu = { ...contextMenuAnchor(event), entries };
   }
@@ -824,25 +929,26 @@
     return { x: rect.left, y: rect.bottom };
   }
 
-  function contextMenuActions(): ContextMenuActions {
+  function contextMenuActions(linkHref?: string): ContextMenuActions {
     return {
-      hasDocument: Boolean(activeTab),
-      editing: Boolean(activeTab?.editing),
+      hasDocument: showingDocument,
+      editing: showingDocument && Boolean(activeTab?.editing),
       dirty: Boolean(activeTab?.dirty),
       saving: activeTab?.editStatus === "saving",
       tabCount: appState.tabs.length,
       outlineOpen: appState.sidebarOpen,
-      editor: activeTab?.editing ? editorWorkspace : null,
+      editor: showingDocument && activeTab?.editing ? editorWorkspace : null,
       openFile: () => void chooseDocuments(),
       closeTab: (documentId) => void closeTab(documentId),
       closeOtherTabs: (documentId) => void closeTabsExcept(documentId),
       closeAllTabs: () => void closeTabsExcept(null),
       copyTabPath: (documentId) => {
         const tab = appState.tabs.find((candidate) => candidate.documentId === documentId);
-        if (tab) copyToClipboard(tab.metadata.displayPath);
+        if (tab) copyToClipboard(tab.metadata.displayPath, t("toast.copiedPath"));
       },
       openLink: (href) => void followLink(href),
-      copyText: copyToClipboard,
+      copyText: (text) =>
+        copyToClipboard(text, linkHref === text ? t("toast.copiedLink") : undefined),
       selectAllRegion,
       fieldCut: (field) => void cutField(field),
       fieldCopy: (field) => copyToClipboard(fieldSelection(field)),
@@ -851,9 +957,7 @@
         field.focus();
         field.select();
       },
-      find: () => {
-        if (activeTab) searchOpen = true;
-      },
+      find: openFind,
       save: () => void saveActiveEdit(),
       toggleEditing: () => void toggleEditing(),
       toggleOutline: () => appState.toggleSidebar(),
@@ -862,9 +966,13 @@
     };
   }
 
-  function copyToClipboard(text: string) {
+  function copyToClipboard(text: string, toastMessage?: string) {
     if (!text) return;
-    void writeClipboardText(text).catch(showError);
+    void writeClipboardText(text)
+      .then(() => {
+        if (toastMessage) showToast(toastMessage, "success");
+      })
+      .catch(showError);
   }
 
   async function closeTabsExcept(documentId: string | null) {
@@ -928,53 +1036,123 @@
   }
 </script>
 
-<AppShell status={statusText}>
-  {#snippet header()}
-    <div class="header-stack">
-      <Toolbar
-        title={activeTab?.metadata.name ?? "LitheMark"}
-        path={activeTab?.metadata.displayPath}
-        {theme}
-        canShowOutline={Boolean(activeTab)}
-        outlineOpen={appState.sidebarOpen}
-        inSettings={appState.view === "settings"}
-        onOpen={chooseDocuments}
-        onOpenSettings={() => {
-          settingsFocus = undefined;
-          appState.openSettings();
-        }}
-        onCloseSettings={() => appState.closeSettings()}
-        onToggleOutline={() => appState.toggleSidebar()}
-        onToggleTheme={toggleTheme}
-        editing={Boolean(activeTab?.editing)}
-        dirty={Boolean(activeTab?.dirty)}
-        saving={activeTab?.editStatus === "saving"}
-        onEdit={toggleEditing}
-        onSave={saveActiveEdit}
-        compactIdentity={!activeTab && appState.view !== "settings"}
+{#snippet homeScreen()}
+  <HomeView
+    recentFiles={preferences.recentFiles}
+    onOpen={chooseDocuments}
+    onOpenRecent={(path) => loadDocument(path)}
+    onRemoveRecent={(path) =>
+      handlePreferenceChange(
+        "recentFiles",
+        preferences.recentFiles.filter((file) => file.path !== path),
+      )}
+    onClearRecent={() => handlePreferenceChange("recentFiles", [])}
+  />
+{/snippet}
+
+<AppShell
+  status={statusText}
+  compactBrand={appState.tabs.length > 0 && appState.view !== "settings"}
+  titleSubtitle={appState.view === "settings" ? t("settings.title") : undefined}
+  {inHome}
+  onHome={goHome}
+>
+  {#snippet tabs()}
+    {#if appState.tabs.length && appState.view !== "settings"}
+      <TabBar
+        tabs={appState.tabs}
+        activeDocumentId={appState.view === "documents" ? appState.activeDocumentId : null}
+        onActivate={(documentId) => appState.activate(documentId)}
+        onClose={(documentId) => void closeTab(documentId)}
       />
-      {#if appState.tabs.length && appState.view !== "settings"}
-        <TabBar
-          tabs={appState.tabs}
-          activeDocumentId={appState.activeDocumentId}
-          onActivate={(documentId) => appState.activate(documentId)}
-          onClose={(documentId) => void closeTab(documentId)}
-        />
-      {/if}
-      {#if updateNoticeVisible}
-        <UpdateNotice
-          status={updates.status}
-          version={updates.available?.version}
-          percent={updates.percent}
-          errorMessage={updates.errorMessage}
-          onInstall={() => void updates.install()}
-          onDismiss={() => updates.dismiss()}
-        />
-      {/if}
-    </div>
+    {/if}
+  {/snippet}
+
+  {#snippet actions()}
+    <Toolbar
+      {theme}
+      canShowOutline={showingDocument}
+      outlineOpen={appState.sidebarOpen}
+      inSettings={appState.view === "settings"}
+      onOpen={chooseDocuments}
+      onOpenSettings={() => {
+        settingsFocus = undefined;
+        appState.openSettings();
+      }}
+      onCloseSettings={() => appState.closeSettings()}
+      onToggleOutline={() => appState.toggleSidebar()}
+      onToggleTheme={toggleTheme}
+      editing={Boolean(activeTab?.editing)}
+      dirty={Boolean(activeTab?.dirty)}
+      saving={activeTab?.editStatus === "saving"}
+      onEdit={toggleEditing}
+      onSave={saveActiveEdit}
+      {searchOpen}
+      onFind={openFind}
+    />
+  {/snippet}
+
+  {#snippet notice()}
+    {#if updateNoticeVisible}
+      <UpdateNotice
+        status={updates.status}
+        version={updates.available?.version}
+        percent={updates.percent}
+        errorMessage={updates.errorMessage}
+        onInstall={() => void updates.install()}
+        onDismiss={() => updates.dismiss()}
+      />
+    {/if}
+  {/snippet}
+
+  {#snippet statusExtra()}
+    {#if showingDocument && activeTab}
+      <span class="status-sep" aria-hidden="true">·</span>
+      <button
+        type="button"
+        class="status-path-button"
+        title={t("toolbar.copyPathHint")}
+        onclick={() => copyToClipboard(activeTab.metadata.displayPath, t("toast.copiedPath"))}
+      >
+        {activeTab.metadata.displayPath}
+      </button>
+    {/if}
   {/snippet}
 
   {#snippet statusActions()}
+    {#if showingDocument}
+      <div class="status-zoom">
+        <button
+          type="button"
+          class="status-zoom-btn"
+          aria-label={t("status.zoomOut")}
+          title={t("status.zoomOut")}
+          disabled={preferences.contentFontSize <= 0.85}
+          onclick={() => adjustFontSize(-0.06)}
+        >
+          A−
+        </button>
+        <button
+          type="button"
+          class="status-zoom-btn status-zoom-value"
+          aria-label={t("status.zoomReset")}
+          title={t("status.zoomReset")}
+          onclick={resetFontSize}
+        >
+          {fontZoomPercent}%
+        </button>
+        <button
+          type="button"
+          class="status-zoom-btn"
+          aria-label={t("status.zoomIn")}
+          title={t("status.zoomIn")}
+          disabled={preferences.contentFontSize >= 1.4}
+          onclick={() => adjustFontSize(0.06)}
+        >
+          A+
+        </button>
+      </div>
+    {/if}
     <button
       type="button"
       class="status-button"
@@ -994,15 +1172,47 @@
       onChange={handlePreferenceChange}
       {updates}
       focusSection={settingsFocus}
+      onCopyConfigPath={(path) => copyToClipboard(path, t("toast.copiedConfigPath"))}
     />
+  {:else if appState.view === "home"}
+    {@render homeScreen()}
   {:else if openingCount > 0 && !activeTab}
     <DocumentLoading />
   {:else if activeTab}
-    <div class:with-outline={appState.sidebarOpen} class="document-workspace">
+    <div
+      class:with-outline={appState.sidebarOpen}
+      class="document-workspace"
+      style={`--outline-width: ${outlineWidth}px`}
+    >
       {#if appState.sidebarOpen}
-        <OutlinePanel headings={activeTab.headings} onSelect={jumpToHeading} />
+        <OutlinePanel
+          headings={activeTab.headings}
+          activeBlockId={activeHeadingBlockId}
+          onSelect={jumpToHeading}
+          onClose={() => appState.toggleSidebar()}
+        />
+        <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+        <button
+          type="button"
+          class="outline-splitter"
+          role="separator"
+          aria-label={t("outline.resizeAria")}
+          aria-orientation="vertical"
+          aria-valuenow={outlineWidth}
+          tabindex="0"
+          onpointerdown={beginOutlineResize}
+          onkeydown={(event) => {
+            if (event.key === "ArrowLeft") outlineWidth = Math.max(180, outlineWidth - 16);
+            else if (event.key === "ArrowRight") outlineWidth = Math.min(380, outlineWidth + 16);
+          }}
+        ></button>
       {/if}
       <div class="document-stack">
+        {#if !activeTab.editing && readingProgress > 0.005}
+          <div class="reading-progress-track" aria-hidden="true">
+            <div class="reading-progress-bar" style={`transform: scaleX(${readingProgress})`}></div>
+          </div>
+        {/if}
         {#if activeTab.externalChange?.kind}
           <DocumentChangedNotice
             kind={activeTab.externalChange.kind}
@@ -1066,6 +1276,7 @@
               }
             }}
             onSplitEnd={(percent) => handlePreferenceChange("editorSplitPercent", percent)}
+            onCopyCode={() => showToast(t("toast.copiedCode"), "success")}
           />
         {:else}
           <DocumentView
@@ -1074,6 +1285,7 @@
             onScroll={(scrollTop) => appState.updateScroll(activeTab.documentId, scrollTop)}
             onExternalError={(message) => (errorMessage = message)}
             onInternalLink={(blockId, slug) => {
+              activeHeadingBlockId = blockId;
               jump = {
                 documentId: activeTab.documentId,
                 blockId,
@@ -1081,6 +1293,9 @@
                 nonce: ++jumpNonce,
               };
             }}
+            onProgress={(progress) => (readingProgress = progress)}
+            onActiveHeading={(blockId) => (activeHeadingBlockId = blockId)}
+            onCopyCode={() => showToast(t("toast.copiedCode"), "success")}
           />
         {/if}
       </div>
@@ -1092,21 +1307,12 @@
       onChoose={chooseDocuments}
     />
   {:else}
-    <HomeView
-      recentFiles={preferences.recentFiles}
-      onOpen={chooseDocuments}
-      onOpenRecent={(path) => loadDocument(path)}
-      onRemoveRecent={(path) =>
-        handlePreferenceChange(
-          "recentFiles",
-          preferences.recentFiles.filter((file) => file.path !== path),
-        )}
-      onClearRecent={() => handlePreferenceChange("recentFiles", [])}
-    />
+    {@render homeScreen()}
   {/if}
 </AppShell>
 
 <DropOverlay open={dragOverlayVisible} />
+<Toast message={toast?.message ?? null} tone={toast?.tone ?? "info"} />
 
 {#if contextMenu}
   <!-- Each opening is its own menu: reusing the instance would keep the old placement. -->
@@ -1131,7 +1337,9 @@
       ? single
         ? t("confirm.unsaved.app.single", { name: names[0] })
         : t("confirm.unsaved.app.multiple", { count: names.length })
-      : t("confirm.unsaved.tab.message", { name: names[0] })}
+      : scope === "edit"
+        ? t("confirm.unsaved.edit.message", { name: names[0] })
+        : t("confirm.unsaved.tab.message", { name: names[0] })}
     saveLabel={scope === "app"
       ? single
         ? t("confirm.unsaved.saveAndExit")
